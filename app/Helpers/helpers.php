@@ -126,3 +126,27 @@ if (! function_exists('short_num')) {
         };
     }
 }
+
+if (! function_exists('set_mailer')) {
+    function set_mailer(): void
+    {
+        if (empty(setting('smtp_mailer_enabled')) || empty(setting('smtp_mailer_host')) || empty(setting('smtp_mailer_port')) || empty(setting('smtp_mailer_username')) || empty(setting('smtp_mailer_password'))) {
+            if (empty(env('MAIL_MAILER')) || empty(env('MAIL_HOST')) || empty(env('MAIL_PORT')) || empty(env('MAIL_USERNAME')) || empty(env('MAIL_PASSWORD'))) {
+                config(['mail.default' => 'log']);
+            } else {
+                config(['mail.default' => env('MAIL_MAILER')]);
+            }
+        } else {
+            config(['mail.default' => 'smtp']);
+            config(['mail.mailers.smtp.transport' => 'smtp']);
+            config(['mail.mailers.smtp.scheme' => setting('smtp_mailer_scheme') ?? null]);
+            config(['mail.mailers.smtp.url' => setting('smtp_mailer_url') ?? null]);
+            config(['mail.mailers.smtp.host' => setting('smtp_mailer_host')]);
+            config(['mail.mailers.smtp.port' => setting('smtp_mailer_port')]);
+            config(['mail.mailers.smtp.username' => setting('smtp_mailer_username')]);
+            config(['mail.mailers.smtp.password' => setting('smtp_mailer_password')]);
+            config(['mail.mailers.smtp.timeout' => setting('smtp_mailer_timeout') ?? null]);
+            config(['mail.mailers.smtp.local_domain' => setting('smtp_mailer_local_domain') ?? null]);
+        }
+    }
+}

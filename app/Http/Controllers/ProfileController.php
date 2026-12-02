@@ -74,6 +74,7 @@ class ProfileController extends Controller
         $user->save();
 
         if ($emailChanged) {
+            set_mailer();
             $user->sendEmailVerificationNotification();
 
             return redirect()->route('verification.notice')->with('info', __('A fresh verification link has been sent to your email address.'));

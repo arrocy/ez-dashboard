@@ -33,6 +33,7 @@ class AuthController extends Controller
         Auth::login($user);
 
         $request->session()->regenerate();
+        set_mailer();
         $user->sendEmailVerificationNotification();
 
         return redirect()->route('verification.notice');

@@ -54,6 +54,7 @@ Route::middleware(['web'])->group(function () {
             return redirect()->intended(route('dashboard').'?verified=1');
         })->middleware(['signed', 'throttle:6,1'])->name('verification.verify');
         Route::post('email/verification-notification', function (Request $request) {
+            set_mailer();
             $request->user()->sendEmailVerificationNotification();
 
             return back()->with('info', __('A fresh verification link has been sent to your email address.'));
