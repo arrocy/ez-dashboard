@@ -2,7 +2,7 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "arrocy/ez-dashboard",
     "type": "project",
-    "description": "Simple and Easy Admin Panel Dashboard with plugin addons.",
+    "description": "Laravel admin panel with a modular plugin structure.",
     "keywords": ["laravel", "framework"],
     "license": "GPL-2.0-or-later",
     "require": {

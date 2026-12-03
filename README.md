@@ -1,6 +1,10 @@
 # Arrocy EZ Dashboard
 
-Arrocy EZ Dashboard is a Laravel admin panel with a modular package structure. The core dashboard manages users, settings, and files, while Arrocy plugins provide product-specific capabilities.
+Arrocy EZ Dashboard is a Laravel admin panel with a modular plugin structure. The core dashboard manages users and settings, while Arrocy plugins provide product-specific capabilities.
+
+## Demo Site
+[Visit the demo site](https://wa.arrocy.com)
+- Create a new user account then login to explore the dashboard and its features. The demo site is reset daily, so any changes you make will be lost.
 
 ## Features
 
