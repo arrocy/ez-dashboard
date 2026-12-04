@@ -86,6 +86,10 @@ class CreateArrocyPlugin extends Command
                 $className,
                 $recordName,
             ),
+            "{$pluginPath}/resources/views/dashboard-card.blade.php" => $this->getDashboardCardStub(
+                $cleanName,
+                $className,
+            ),
         ];
 
         foreach ($files as $path => $content) {
@@ -173,6 +177,7 @@ class {$class}ServiceProvider extends ServiceProvider
         \$this->loadMigrationsFrom(__DIR__.'/../database/migrations');
 
         \$this->injectSidebarMenu();
+        \$this->registerDashboardCard();
     }
 
     protected function injectSidebarMenu(): void
@@ -183,6 +188,14 @@ class {$class}ServiceProvider extends ServiceProvider
             \$items[] = ['label' => '{$label}', 'icon' => 'fa-solid fa-cubes', 'route' => '{$name}.index'];
             config(['menu.sidebar.workspace.items' => \$items]);
         }
+    }
+
+    protected function registerDashboardCard(): void
+    {
+        \$cards = config('dashboard.cards', []);
+        \$cards[] = '{$name}::dashboard-card';
+
+        config(['dashboard.cards' => \$cards]);
     }
 }
 PHP;
@@ -762,6 +775,24 @@ BLADE;
         </form>
     </x-card>
 @endsection
+BLADE;
+    }
+
+    protected function getDashboardCardStub(string $name, string $class): string
+    {
+        $label = Str::headline($class);
+        $recordsLabel = Str::plural($label);
+
+        return <<<BLADE
+<div class="col-md-6">
+    <x-card class="h-100">
+        <div class="d-flex align-items-center justify-content-between">
+            <div><div class="text-body-secondary small mb-2">@lang('Total {$recordsLabel}')</div><div class="display-6 fw-bold">{{ number_format(\\Arrocy\\{$class}\\Models\\{$class}::query()->where('user_id', auth()->id())->count()) }}</div></div>
+            <span class="stat-icon"><i class="fa-solid fa-cubes"></i></span>
+        </div>
+        <a href="{{ route('{$name}.index') }}" class="small">@lang('Manage {$recordsLabel}') <i class="fa-solid fa-arrow-right ms-1"></i></a>
+    </x-card>
+</div>
 BLADE;
     }
 }

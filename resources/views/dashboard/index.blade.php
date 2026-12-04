@@ -12,8 +12,8 @@
     <x-badge variant="primary" pill class="px-3 py-2"><i class="fa-solid fa-circle me-1 small"></i>@lang('Platform overview')</x-badge>
 </div>
 
-@can('admin')
 <div class="row g-4 mb-4">
+    @can('admin')
     <div class="col-md-6">
         <x-card class="h-100">
             <div class="d-flex align-items-center justify-content-between">
@@ -23,8 +23,11 @@
             <a href="{{ route('user.index') }}" class="small">@lang('Manage users') <i class="fa-solid fa-arrow-right ms-1"></i></a>
         </x-card>
     </div>
+    @endcan
+    @foreach (config('dashboard.cards', []) as $cardView)
+        @include($cardView)
+    @endforeach
 </div>
-@endcan
 
 @can('admin')
 <x-card>
