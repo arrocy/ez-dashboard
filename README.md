@@ -42,7 +42,7 @@ There is no browser-based installer. Configure the application and database from
    ```sh
    composer install
    php artisan key:generate
-   php artisan migrate --force
+   php artisan migrate:fresh --seed
    ```
 
    If you want to rebuild the frontend assets, make sure you have NodeJS installed. Rebuild with:

@@ -21,7 +21,6 @@
 /arrocy/*
 /auth.json
 /bootstrap/cache/*.php
-/database/*.sqlite
 /node_modules/
 /public/fonts-manifest.dev.json
 /public/hot
