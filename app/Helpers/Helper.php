@@ -9,11 +9,14 @@ use Arrocy\Saas\Models\Paygate;
 use Arrocy\Saas\Models\Pricing;
 use Arrocy\Saas\Models\Subscription;
 use Carbon\Carbon;
+use Illuminate\Contracts\Support\Arrayable;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use JsonSerializable;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class Helper
@@ -25,10 +28,11 @@ class Helper
         return Str::contains($host, ['.test', '127.0.0.1', '192.168.1', 'localhost', '::1']);
     }
 
-    private static function generateLogEntry($data)
+    private static function generateLogEntry(mixed $data): string
     {
-        if ($data instanceof Response) {
-            $data = [
+        $payload = match (true) {
+            $data instanceof Response => [
+                'type' => 'laravel http client response',
                 'status' => $data->status(),
                 'ok' => $data->ok(),
                 'successful' => $data->successful(),
@@ -36,36 +40,38 @@ class Helper
                 'unauthorized' => $data->unauthorized(),
                 'body' => $data->json() ?? $data->body(),
                 // 'headers' => $data->headers(),
-                'type' => 'laravel http client response',
-            ];
+            ],
+            $data instanceof Arrayable => [
+                'type' => class_basename($data), // e.g., 'Collection', 'User', etc.
+                ...$data->toArray(),
+            ],
+            $data instanceof JsonSerializable => [
+                'type' => class_basename($data),
+                ...(array) $data->jsonSerialize(),
+            ],
+            is_object($data) => [
+                'type' => 'object (' . $data::class . ')',
+                ...json_decode(json_encode($data), true),
+            ],
+            is_array($data) => [
+                'type' => 'array',
+                ...$data, // Preserves 'type' if $data already has a 'type' key
+            ],
+            default => $data,
+        };
+
+        if (is_array($payload)) {
+            $payload = json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         }
 
-        if (is_object($data)) {
-            if (method_exists($data, 'toArray')) {
-                $data = $data->toArray();
-                $data['type'] = 'laravel collection';
-            } else {
-                $data = json_decode(json_encode($data), true);
-                $data['type'] = 'json object';
-            }
-        }
+        $timezone = config('app.timezone') ?: env('APP_TIMEZONE', 'UTC');
+        $timestamp = now($timezone)->format('Y-m-d H:i:s');
 
-        if (is_array($data)) {
-            if (empty($data['type'])) {
-                $data['type'] = 'array';
-            }
-            $data = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        }
+        $context = app()->runningInConsole()
+            ? 'console'
+            : sprintf('%s (%s)', request()->getHost(), request()->ip());
 
-        $timezone = config('app.timezone') !== 'UTC' ? config('app.timezone') : env('APP_TIMEZONE', 'UTC');
-        $timestamp = (new \DateTime('now', new \DateTimeZone($timezone)))->format('Y-m-d H:i:s');
-
-        return sprintf("[%s] %s (%s)\n%s\n\n",
-            $timestamp,
-            request()->getHost(),
-            request()->ip(),
-            $data,
-        );
+        return sprintf("[%s] %s\n%s\n\n", $timestamp, $context, $payload);
     }
 
     public static function appendLog($data, ?string $filename = null): void
@@ -387,8 +393,25 @@ class Helper
         ]);
     }
 
-    public static function createEnLanguage($directories = [])
+    public static function checkEnJson($directories = [], ?string $pluginName = null)
     {
+        if (empty($directories)) return;
+        $path = base_path('lang');
+        File::ensureDirectoryExists($path);
+        $enPath = $path.'/en.json';
+        $translationMap = [];
+
+        if ($pluginName){
+            if (trans()->has($pluginName)) return;
+            if (! file_exists($enPath)) {
+                self::checkEnJson([base_path('app'), base_path('resources')]);
+            }
+            $translationMap = File::json($enPath) ?? [];
+            $translationMap[$pluginName] = $pluginName;
+        } else {
+            if (File::exists($enPath)) return;
+        }
+
         $phpFiles = [];
         $content = '';
 
@@ -401,15 +424,14 @@ class Helper
             }
         }
 
-        foreach ($phpFiles as $path) {
-            $content .= File::get($path);
+        foreach ($phpFiles as $file) {
+            $content .= File::get($file);
         }
 
         // preg_match_all("/__\(\s*(['\"])([^\n\r]*?)\\1/", $content, $matches);
         preg_match_all("/(?:__|@lang)\(\s*(['\"])([^\n\r]*?)\\1\s*/", $content, $matches);
 
         $translations = array_unique($matches[2]);
-        $translationMap = [];
 
         foreach ($translations as $key) {
             if (in_array($key, ['auth.password', 'some.key'])) {
@@ -421,22 +443,24 @@ class Helper
         asort($translationMap, SORT_NATURAL | SORT_FLAG_CASE);
 
         File::put(
-            base_path('lang/en.json'),
+            $enPath,
             json_encode($translationMap, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
         );
 
         $syncLanguages = self::syncLanguages();
 
-        $summary = [
-            'message' => __('English translation was created successfully'),
-            'Scanned directories' => count($directories).' directories',
-            'Scanned PHP files' => count($phpFiles).' files',
-            'Matches found' => count($matches[2]).' raw matches',
-            'Unique translations' => count($translationMap).' unique translations',
-            'sync' => $syncLanguages,
-        ];
+        if (! $pluginName){
+            $summary = [
+                'message' => __('English translation was created successfully'),
+                'Scanned directories' => count($directories).' directories',
+                'Scanned PHP files' => count($phpFiles).' files',
+                'Matches found' => count($matches[2]).' raw matches',
+                'Unique translations' => count($translationMap).' unique translations',
+                'sync' => $syncLanguages,
+            ];
 
-        self::prependLog($summary, 'new_en_json');
+            self::prependLog($summary, 'check_en_json');
+        }
 
         return [
             'alert-type' => 'success',
@@ -444,9 +468,44 @@ class Helper
         ];
     }
 
+    public static function checkBrowserLang($browserLangs)
+    {
+        $apiKey = config('services.google_translate.api_key');
+        if (! is_string($apiKey) || trim($apiKey) === '') {
+            return;
+        }
+
+        if (empty($browserLangs)) return;
+
+        $array = explode(',', $browserLangs);
+        $browserLang = trim($array[0]);
+        if (strtolower($browserLang) !== 'pt-br') $browserLang = substr($browserLang, 0, 2);
+        if ($browserLang === 'en') return;
+
+        $existingLangs = self::existingLangs();
+        if (in_array($browserLang, $existingLangs)) return;
+
+        $english = File::json(base_path('lang/en.json')) ?? [];
+        $batches = array_chunk($english, 10, true);
+        $jobs = [];
+        foreach ($batches as $batch) {
+            $jobs[] = new TranslateLanguage($browserLang, $batch);
+        }
+        if (count($jobs) > 0) {
+            dispatch($jobs[0]->chain(array_slice($jobs, 1)));
+        }
+    }
+
     public static function syncLanguages($langs = [])
     {
-        $english = json_decode(File::get(base_path('lang/en.json')), true);
+        $apiKey = config('services.google_translate.api_key');
+        if (! is_string($apiKey) || trim($apiKey) === '') {
+            return ['langs' => $langs, 'message' => __('Google Translate API key is not set.')];
+        }
+
+        $path = base_path('lang');
+        $enPath = $path.'/en.json';
+        $english = File::json($enPath) ?? [];
 
         if (empty($langs)) {
             $langs = self::existingLangs();
@@ -459,14 +518,14 @@ class Helper
                 continue;
             }
 
-            $path = base_path("lang/{$lang}.json");
-            $parsed = json_decode(File::get($path), true) ?? [];
+            $langPath = $path."/{$lang}.json";
+            $parsed = File::json($langPath) ?? [];
 
             $originalKeys = array_keys($parsed);
 
             // Remove unused keys
             $parsed = array_filter($parsed, fn ($value, $key) => array_key_exists($key, $english), ARRAY_FILTER_USE_BOTH);
-            File::put($path, json_encode($parsed, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            File::put($langPath, json_encode($parsed, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
             $removedKeys = array_diff($originalKeys, array_keys($parsed));
 
             // Add missing keys

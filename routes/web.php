@@ -17,6 +17,9 @@ use Illuminate\Support\Facades\Session;
 
 Route::middleware(['web'])->group(function () {
     Route::get('lang/{locale}', function ($locale) {
+        if (strtolower($locale) !== 'pt-br') {
+            $locale = substr($locale, 0, 2);
+        }
         if (file_exists(base_path("lang/{$locale}.json"))) {
             Session::put('locale', $locale);
         }

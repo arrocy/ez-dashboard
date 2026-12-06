@@ -70,6 +70,7 @@ class CreateArrocyPlugin extends Command
                 $className,
                 $recordName,
                 $recordsName,
+                $pluginName,
             ),
             "{$pluginPath}/database/migrations/0001_01_03_000010_create_{$tableName}_table.php" => $this->getMigrationStub($tableName),
             "{$pluginPath}/database/seeders/DatabaseSeeder.php" => $this->getDatabaseSeederStub($className),
@@ -341,6 +342,7 @@ PHP;
         string $class,
         string $record,
         string $records,
+        string $pluginName,
     ): string {
         $label = Str::headline($class);
         $singularLabel = Str::lower($label);
@@ -365,6 +367,9 @@ class {$class}Controller extends Controller
 {
     public function index(Request \$request): View
     {
+        \\Helper::checkEnJson([base_path('arrocy/{$pluginName}/src'), base_path('arrocy/{$pluginName}/resources')], '{$pluginName}');
+        \\Helper::checkBrowserLang(\$_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? '');
+
         \$request->validate([
             'search' => ['nullable', 'string', 'max:255'],
         ]);
