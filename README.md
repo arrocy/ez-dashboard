@@ -12,11 +12,13 @@ Arrocy EZ Dashboard is a Laravel admin panel with a modular plugin structure. Th
 - User and administrator management
 - Application settings and file management
 - Modular plugins, maintained as Composer packages:
+  - **Adminer** (`arrocy/ez-adminer`)
   - **AI Bot** (`arrocy/ez-ai-bot`)
   - **File Manager** (`arrocy/ez-file-manager`)
   - **Phonebook** (`arrocy/ez-phonebook`)
   - **Templates** (`arrocy/ez-template`)
   - **WhatsApp** (`arrocy/ez-whatsapp`)
+  - **SaaS** (Paid Plugin)
 
 ## Requirements
 
@@ -65,27 +67,17 @@ There is no browser-based installer. Configure the application and database from
 
 5. Configure `MAIL_*` values in `.env` if the application needs to send email. The example file leaves mail credentials blank.
 
-## Plugin/Addon Installation
+## Free Plugin/Addon Installation
 
-Add repositories before installing plugins with Composer:
+Add repositories for WhatsApp Gateway plugins (included: whatsapp, ai-bot, file-manager, phonebook, template) with Composer:
 
 ```sh
-composer config repositories.ez-adminer vcs https://github.com/arrocy/ez-adminer
-composer config repositories.ez-ai-bot vcs https://github.com/arrocy/ez-ai-bot
-composer config repositories.ez-file-manager vcs https://github.com/arrocy/ez-file-manager
-composer config repositories.ez-phonebook vcs https://github.com/arrocy/ez-phonebook
-composer config repositories.ez-template vcs https://github.com/arrocy/ez-template
 composer config repositories.ez-whatsapp vcs https://github.com/arrocy/ez-whatsapp
 ```
 
 Install plugins with Composer:
 
 ```sh
-composer require arrocy/ez-adminer:dev-main
-composer require arrocy/ez-ai-bot:dev-main
-composer require arrocy/ez-file-manager:dev-main
-composer require arrocy/ez-phonebook:dev-main
-composer require arrocy/ez-template:dev-main
 composer require arrocy/ez-whatsapp:dev-main
 ```
 
@@ -94,6 +86,12 @@ Migrate the database for the plugins:
 ```sh
 php artisan migrate
 ```
+
+## Paid Plugin/Addon Installation
+
+- SaaS: Accept payments from customers for using ez-whatsapp platform. Included Payment Gateways: MercadoPago, Midtrans (Indonesia), PayPal, NowPayments (crypto currencies), Razorpay, Stripe.
+
+[Please contact via WhatsApp](https://wa.me/6285176812825)
 
 ## Create new Arrocy Plugin/Addon
 

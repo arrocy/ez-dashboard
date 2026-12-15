@@ -46,6 +46,29 @@ if (dashboardShell && sidebarToggle) {
     });
 }
 
+const submitAnimationForms = document.querySelectorAll('[data-submit-animation-form]');
+const submitAnimationOverlay = document.querySelector('[data-submit-animation-overlay]');
+
+if (submitAnimationForms.length > 0 && !submitAnimationOverlay) {
+    throw new Error('A submit-animation form requires a submit-animation overlay.');
+}
+
+submitAnimationForms.forEach((form) => {
+    form.addEventListener('submit', (event) => {
+        if (form.dataset.submitting === 'true') {
+            event.preventDefault();
+
+            return;
+        }
+
+        form.dataset.submitting = 'true';
+        form.setAttribute('aria-busy', 'true');
+        submitAnimationOverlay.classList.remove('d-none');
+        submitAnimationOverlay.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('overflow-hidden');
+    });
+});
+
 document.querySelector('[data-theme-toggle]')?.addEventListener('click', () => {
     const nextTheme = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-bs-theme', nextTheme);
@@ -99,24 +122,4 @@ document.querySelectorAll('[data-select-all]').forEach((selectAll) => {
     });
 
     updateBulkDeleteVisibility();
-});
-
-document.querySelectorAll('[data-delete-modal]').forEach((modal) => {
-    modal.addEventListener('show.bs.modal', (event) => {
-        const trigger = event.relatedTarget;
-        const form = modal.querySelector('[data-delete-form]');
-        const name = modal.querySelector('[data-delete-name]');
-
-        if (!(trigger instanceof HTMLElement) || !form || !name) {
-            throw new Error('The delete modal is missing its trigger, form, or name target.');
-        }
-
-        const { deleteUrl, deleteName } = trigger.dataset;
-        if (!deleteUrl || deleteName === undefined) {
-            throw new Error('The delete modal trigger is missing its URL or record name.');
-        }
-
-        form.action = deleteUrl;
-        name.textContent = deleteName;
-    });
 });

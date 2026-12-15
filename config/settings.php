@@ -32,6 +32,7 @@ return [
         'user_delete_account_enabled' => false,
         'decimal_enabled' => true,
         'currency_code' => 'USD',
+        'currency_symbol' => '$',
         'google_analytics_id' => 'G-X83CWG6SWW',
         'google_maps_embed_url' => '',
         'facebook_profile_url' => 'https://facebook.com/arrocy',

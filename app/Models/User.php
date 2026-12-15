@@ -2,8 +2,7 @@
 
 namespace App\Models;
 
-use Arrocy\Saas\Models\Order;
-use Arrocy\Saas\Models\Subscription;
+use Arrocy\Order\Models\Order;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -64,11 +63,6 @@ class User extends Authenticatable implements MustVerifyEmail
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
-    }
-
-    public function subscription(): HasOne
-    {
-        return $this->hasOne(Subscription::class);
     }
 
     // Get the user's initials.

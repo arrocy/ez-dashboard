@@ -47,13 +47,10 @@
                 </thead>
                 <tbody>
                     @forelse ($users as $user)
-                        @php
-                            $recordId = $user->getKey();
-                        @endphp
                         <tr>
                             <td>
                                 @if ($user->id !== Auth::id())
-                                <input class="form-check-input" type="checkbox" name="ids[]" value="{{ $recordId }}" aria-label="Select row">
+                                <input class="form-check-input" type="checkbox" name="ids[]" value="{{ $user->getKey() }}" aria-label="Select row">
                                 @endif
                             </td>
                             <td><div class="d-flex align-items-center gap-2"><x-avatar :src="$user->avatar" :name="$user->name" /><span class="fw-semibold">{{ $user->name }}</span></div></td>
@@ -67,7 +64,7 @@
                                     <a href="{{ route('impersonate', $user) }}" class="btn btn-sm btn-outline-dark" title="{{ __('Impersonate') }} {{ $user->name }}" aria-label="impersonate-{{ $user->name }}">
                                         <i class="fa-solid fa-user-secret" aria-hidden="true"></i>
                                     </a>
-                                    <x-button variant="danger" outline size="sm" type="button" data-bs-toggle="modal" data-bs-target="#deleteRecordModal" :data-delete-url="route('user.destroy', $user)" :data-delete-name="$user->name" title="Delete user" aria-label="Delete user">
+                                    <x-button variant="danger" outline size="sm" type="button" data-bs-toggle="modal" data-bs-target="#delete-user-modal-{{ $user->getKey() }}" title="Delete user" aria-label="Delete user">
                                         <i class="fa-solid fa-trash-can"></i>
                                     </x-button>
                                 @endif
@@ -86,18 +83,6 @@
     </form>
 </x-card>
 
-<x-modal id="deleteRecordModal" title="Delete User?" data-delete-modal>
-    <form id="delete-user-form" method="POST" action="{{ route('user.index') }}" data-delete-form>
-        @csrf
-        @method('DELETE')
-        @lang('Are you sure you want to delete') <strong data-delete-name></strong>? @lang('This action cannot be undone.')
-    </form>
-    <x-slot:footer>
-        <x-button variant="light" type="button" data-bs-dismiss="modal">@lang('Cancel')</x-button>
-        <x-button variant="danger" type="submit" form="delete-user-form">@lang('Delete user')</x-button>
-    </x-slot:footer>
-</x-modal>
-
 <x-modal id="createRecordModal" title="Add New User">
     <form id="create-user-form" method="POST" action="{{ route('user.store') }}">
         @csrf
@@ -113,4 +98,19 @@
         <x-button variant="dark" type="submit" form="create-user-form">@lang('Create user')</x-button>
     </x-slot:footer>
 </x-modal>
+
+@foreach ($users as $user)
+    @if (auth()->user()->is($user)) @continue @endif
+    <x-modal id="delete-user-modal-{{ $user->getKey() }}" title="Delete User?">
+        <form id="delete-user-form-{{ $user->getKey() }}" method="POST" action="{{ route('user.destroy', $user) }}">
+            @csrf
+            @method('DELETE')
+            @lang('Are you sure you want to delete') <strong>{{ $user->name }}</strong>? @lang('This action cannot be undone.')
+        </form>
+        <x-slot:footer>
+            <x-button variant="light" type="button" data-bs-dismiss="modal">@lang('Cancel')</x-button>
+            <x-button variant="danger" type="submit" form="delete-user-form-{{ $user->getKey() }}">@lang('Delete user')</x-button>
+        </x-slot:footer>
+    </x-modal>
+@endforeach
 @endsection

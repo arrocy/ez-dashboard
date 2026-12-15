@@ -1,3 +1,7 @@
+@php
+    use Illuminate\Support\Str;
+@endphp
+
 @extends('layouts.landing')
 
 @section('title', 'Arrocy EZ Dashboard | Your workspace, your way')
@@ -15,6 +19,7 @@
         <div class="collapse navbar-collapse" id="siteNav">
             <ul class="navbar-nav mx-auto gap-lg-2">
                 <li class="nav-item"><a class="nav-link" href="#platform">Platform</a></li>
+                <li class="nav-item"><a class="nav-link" href="#pricings">Pricings</a></li>
                 <li class="nav-item"><a class="nav-link" href="#plugins">Plugins</a></li>
                 <li class="nav-item"><a class="nav-link" href="#workflow">How it works</a></li>
             </ul>
@@ -168,6 +173,72 @@
         </div>
     </section>
 
+    @if (class_exists(\Arrocy\Product\ProductServiceProvider::class))
+    <section id="pricings" class="welcome-pricings py-5 py-lg-6">
+        <div class="container py-4">
+            <div class="text-center mx-auto mb-5" style="max-width: 44rem">
+                <span class="welcome-section-label">EXTEND YOUR WORKSPACE</span>
+                <h2 class="display-6 fw-bold mt-2">The pricings that fit your needs.</h2>
+                <p class="text-body-secondary mb-0">Choose from our plans to shape a workspace around your team's needs.</p>
+            </div>
+            <div class="row row-cols-2 row-cols-lg-3 row-cols-xxl-4 g-3">
+                @foreach ($products as $product)
+                @if (!$product->enabled) @continue @endif
+                <div class="col d-flex">
+                    <x-card hover class="h-100 w-100">
+                        <div class="d-flex flex-column h-100 text-center">
+                            <div class="mb-3">
+                                <x-avatar :src="$product->avatar" :name="$product->name" size="5rem" class="mx-auto shadow-sm" />
+                            </div>
+                            <h2 class="h5 fw-bold mb-2">{{ Str::headline($product->name) }}</h2>
+                            <span class="badge rounded-pill text-bg-light border text-body-secondary align-self-center mb-3">
+                                {{ Str::headline($product->status) }}
+                            </span>
+                            <div class="mb-3">
+                                <p class="small text-body-secondary mb-0">@lang('Price')</p>
+                                <p class="h4 fw-bold mb-0">{{ setting('currency_symbol') }}{{ number_format($product->price, 2) }}</p>
+                            </div>
+                            @foreach ($product->data as $key => $value)
+                                <p class="small text-body-secondary mb-1">{{ Str::headline($key) }}: <span class="fw-semibold text-body">{{ strtolower($key) === 'duration' ? '+' : ''  }}{{ is_int($value) ? short_num($value) : $value }} {{ strtolower($key) === 'duration' ? 'days' : ''  }}</span></p>
+                            @endforeach
+                            <p class="small text-body-secondary mt-2 mb-3">{{ $product->description }}</p>
+                            <div class="d-flex justify-content-center mt-auto pt-2">
+                                <x-button variant="secondary" outline type="button" class="w-100" disabled="{{ $product->status !== 'in-stock' ? 'disabled' : '' }}" data-bs-toggle="modal" data-bs-target="#newOrderModal-{{ $product->id }}">@lang('Buy Now')</x-button>
+                            </div>
+                        </div>
+                    </x-card>
+                </div>
+
+                <x-modal id="newOrderModal-{{ $product->id }}" title="New Order">
+                    <form id="new-order-form-{{ $product->id }}" method="POST" action="{{ route('order.checkout') }}" data-submit-animation-form>
+                        @csrf
+                        <input name="product_id" value="{{ $product->id }}" type="hidden" />
+                        <x-select name="paygate_id" label="Payment Gateways" class="mb-3" required>
+                            @forelse($paygates as $paygate)
+                                <option value="{{ $paygate->id }}">{{ strtoupper($paygate->name) }}</option>
+                            @empty
+                                <option value="" disabled selected>No payment gateway available</option>
+                            @endforelse
+                        </x-select>
+                        <x-slot:footer>
+                            <x-button variant="light" type="button" data-bs-dismiss="modal">@lang('Cancel')</x-button>
+                            <x-button variant="dark" type="submit" form="new-order-form-{{ $product->id }}">@lang('Create Order')</x-button>
+                        </x-slot:footer>
+                    </form>
+                </x-modal>
+                @endforeach
+            </div>
+            <div class="submit-animation-overlay d-none" data-submit-animation-overlay aria-hidden="true">
+                <div class="text-center text-white p-4" role="status" aria-live="polite" aria-busy="true">
+                    <span class="spinner-border mb-3" aria-hidden="true"></span>
+                    <p class="fw-semibold mb-0">@lang('Preparing your secure checkout...')</p>
+                    <span class="visually-hidden">@lang('Please wait')</span>
+                </div>
+            </div>
+        </div>
+    </section>
+    @endif
+
     <section id="plugins" class="welcome-plugins py-5 py-lg-6">
         <div class="container py-4">
             <div class="text-center mx-auto mb-5" style="max-width: 44rem">
@@ -176,32 +247,49 @@
                 <p class="text-body-secondary mb-0">Choose from Arrocy add-ons to shape a workspace around your team's needs.</p>
             </div>
             <div class="row g-4">
-                <div class="col-sm-6 col-lg-3">
+                <div class="col-sm-6 col-lg-4">
                     <article class="welcome-plugin-card h-100">
-                        <span class="welcome-plugin-icon text-success"><i class="fa-brands fa-whatsapp"></i></span>
+                        <span class="welcome-plugin-icon text-success"><i class="fa-brands fa-whatsapp fa-3x"></i></span>
                         <h3 class="h5 fw-bold mt-4">WhatsApp</h3>
                         <p class="text-body-secondary mb-0">Bring WhatsApp tools into your admin workspace with a dedicated add-on.</p>
                     </article>
                 </div>
-                <div class="col-sm-6 col-lg-3">
+                <div class="col-sm-6 col-lg-4">
                     <article class="welcome-plugin-card h-100">
-                        <span class="welcome-plugin-icon text-primary"><i class="fa-solid fa-address-book"></i></span>
+                        <span class="welcome-plugin-icon text-primary"><i class="fa-solid fa-address-book fa-3x"></i></span>
                         <h3 class="h5 fw-bold mt-4">Phonebooks</h3>
                         <p class="text-body-secondary mb-0">Keep your contact management close to the rest of your team's workflow.</p>
                     </article>
                 </div>
-                <div class="col-sm-6 col-lg-3">
+                <div class="col-sm-6 col-lg-4">
                     <article class="welcome-plugin-card h-100">
-                        <span class="welcome-plugin-icon text-warning"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
+                        <span class="welcome-plugin-icon text-info"><i class="fa-solid fa-database fa-3x"></i></span>
+                        <h3 class="h5 fw-bold mt-4">Adminer</h3>
+                        <p class="text-body-secondary mb-0">Manage databases, run queries, and browse tables and records from your workspace.</p>
+                    </article>
+                </div>
+                <div class="col-sm-6 col-lg-4">
+                    <article class="welcome-plugin-card h-100">
+                        <span class="welcome-plugin-icon text-warning"><i class="fa-solid fa-wand-magic-sparkles fa-3x"></i></span>
                         <h3 class="h5 fw-bold mt-4">AI Bots</h3>
                         <p class="text-body-secondary mb-0">Extend your setup with AI-powered tools for your platform.</p>
                     </article>
                 </div>
-                <div class="col-sm-6 col-lg-3">
+                <div class="col-sm-6 col-lg-4">
                     <article class="welcome-plugin-card h-100">
-                        <span class="welcome-plugin-icon text-info"><i class="fa-solid fa-file-lines"></i></span>
+                        <span class="welcome-plugin-icon text-info"><i class="fa-solid fa-file-lines fa-3x"></i></span>
                         <h3 class="h5 fw-bold mt-4">Templates</h3>
                         <p class="text-body-secondary mb-0">Add reusable templates to help standardize your team's setup.</p>
+                    </article>
+                </div>
+                <div class="col-sm-6 col-lg-4">
+                    <article class="welcome-plugin-card h-100">
+                        <span class="welcome-plugin-icon text-primary"><i class="fa-solid fa-cloud fa-3x"></i></span>
+                        <div class="d-flex align-items-center gap-2 mt-4">
+                            <h3 class="h5 fw-bold mb-0">SaaS</h3>
+                            <span class="badge rounded-pill text-bg-warning">Paid</span>
+                        </div>
+                        <p class="text-body-secondary mb-0">Create pricing plans, manage customer subscriptions, and track their orders.</p>
                     </article>
                 </div>
             </div>

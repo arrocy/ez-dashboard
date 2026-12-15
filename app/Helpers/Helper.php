@@ -4,10 +4,10 @@ namespace App\Helpers;
 
 use App\Jobs\TranslateLanguage;
 use App\Models\Country;
-use Arrocy\Saas\Models\Order;
-use Arrocy\Saas\Models\Paygate;
-use Arrocy\Saas\Models\Pricing;
-use Arrocy\Saas\Models\Subscription;
+use Arrocy\Order\Models\Order;
+use Arrocy\Order\OrderServiceProvider;
+use Arrocy\Paygate\Models\Paygate;
+use Arrocy\Product\Models\Product;
 use Carbon\Carbon;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Http\Client\Response;
@@ -50,7 +50,7 @@ class Helper
                 ...(array) $data->jsonSerialize(),
             ],
             is_object($data) => [
-                'type' => 'object (' . $data::class . ')',
+                'type' => 'object ('.$data::class.')',
                 ...json_decode(json_encode($data), true),
             ],
             is_array($data) => [
@@ -353,63 +353,64 @@ class Helper
 
     public static function afterNewUserCreated($user)
     {
-        if (! class_exists(\Arrocy\Saas\SaasServiceProvider::class)) {
+        if (! class_exists(OrderServiceProvider::class)) {
             return;
         }
 
-        $plan = Pricing::where('name', 'free')->first();
-        if (empty($plan)) {
-            $planData = config('saas.pricings.default')[0];
-            $plan = Pricing::create($planData);
+        $product = Product::where('name', 'free')->first();
+        if (empty($product)) {
+            $productDefault = config('product.default')[0];
+            $product = Product::create($productDefault);
         }
 
         $paygate = Paygate::where('name', 'offline')->first();
         if (empty($paygate)) {
-            $paygateData = config('saas.paygates.default')[0];
+            $paygateData = config('paygate.default')[0];
             $paygate = Paygate::create($paygateData);
         }
-        $order = Order::create([
-            'reference' => 'initial_order',
-            'user_id' => $user->id,
-            'pricing_id' => $plan->id,
-            'paygate_id' => $paygate->id,
-            'amount' => $plan->price,
-            'currency' => $paygate->currency_code ?? 'USD',
-            'currency_amount' => $plan->price * $paygate->currency_rate,
-            'status' => 'paid',
-        ]);
 
+        $productData = $product->data ?? [];
         $starts_at = Carbon::now();
-        $ends_at = $starts_at->copy()->addDays($plan->duration);
-        Subscription::create([
-            'id' => $user->id,
+        $ends_at = $starts_at->copy()->addDays(data_get($productData, 'duration', 0));
+        $order = Order::updateOrCreate(['id' => $user->id], [
             'user_id' => $user->id,
-            'order_id' => $order->id,
-            'pricing_id' => $plan->id,
             'paygate_id' => $paygate->id,
-            'status' => 'active',
-            'starts_at' => $starts_at,
-            'ends_at' => $ends_at,
+            'product_id' => $product->id,
+            'price' => $product->price,
+            'currency_code' => $paygate->currency_code ?? 'USD',
+            'currency_amount' => 0,
+            'status' => 'paid',
+            'data' => [
+                ...$productData,
+                'starts_at' => $starts_at,
+                'ends_at' => $ends_at,
+            ],
         ]);
     }
 
     public static function checkEnJson($directories = [], ?string $pluginName = null)
     {
-        if (empty($directories)) return;
+        if (empty($directories)) {
+            return;
+        }
         $path = base_path('lang');
         File::ensureDirectoryExists($path);
         $enPath = $path.'/en.json';
         $translationMap = [];
 
-        if ($pluginName){
-            if (trans()->has($pluginName)) return;
+        if ($pluginName) {
+            if (trans()->has($pluginName)) {
+                return;
+            }
             if (! file_exists($enPath)) {
                 self::checkEnJson([base_path('app'), base_path('resources')]);
             }
             $translationMap = File::json($enPath) ?? [];
             $translationMap[$pluginName] = $pluginName;
         } else {
-            if (File::exists($enPath)) return;
+            if (File::exists($enPath)) {
+                return;
+            }
         }
 
         $phpFiles = [];
@@ -449,7 +450,7 @@ class Helper
 
         $syncLanguages = self::syncLanguages();
 
-        if (! $pluginName){
+        if (! $pluginName) {
             $summary = [
                 'message' => __('English translation was created successfully'),
                 'Scanned directories' => count($directories).' directories',
@@ -475,15 +476,23 @@ class Helper
             return;
         }
 
-        if (empty($browserLangs)) return;
+        if (empty($browserLangs)) {
+            return;
+        }
 
         $array = explode(',', $browserLangs);
         $browserLang = trim($array[0]);
-        if (strtolower($browserLang) !== 'pt-br') $browserLang = substr($browserLang, 0, 2);
-        if ($browserLang === 'en') return;
+        if (strtolower($browserLang) !== 'pt-br') {
+            $browserLang = substr($browserLang, 0, 2);
+        }
+        if ($browserLang === 'en') {
+            return;
+        }
 
         $existingLangs = self::existingLangs();
-        if (in_array($browserLang, $existingLangs)) return;
+        if (in_array($browserLang, $existingLangs)) {
+            return;
+        }
 
         $english = File::json(base_path('lang/en.json')) ?? [];
         $batches = array_chunk($english, 10, true);

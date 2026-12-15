@@ -317,7 +317,7 @@ Route::middleware(['web', 'auth', 'verified'])->prefix('{$name}')->name('{$name}
     Route::get('/export', [{$class}Controller::class, 'export'])->name('export');
     Route::get('/{{$record}}/edit', [{$class}Controller::class, 'edit'])->name('edit');
     Route::put('/{{$record}}', [{$class}Controller::class, 'update'])->name('update');
-    Route::get('/{{$record}}', [{$class}Controller::class, 'toggle'])->name('toggle');
+    Route::patch('/{{$record}}/toggle', [{$class}Controller::class, 'toggle'])->name('toggle');
     Route::delete('/{{$record}}', [{$class}Controller::class, 'destroy'])->name('destroy');
     Route::delete('/', [{$class}Controller::class, 'bulkDelete'])->name('bulk-destroy');
 });
@@ -375,7 +375,7 @@ class {$class}Controller extends Controller
         ]);
 
         \${$records} = {$class}::query()
-            ->where('user_id', auth()->id())
+            ->where('user_id', \$request->user()->getAuthIdentifier())
             ->search(\$request->string('search')->toString())
             ->latest()
             ->paginate(10)
@@ -391,22 +391,22 @@ class {$class}Controller extends Controller
         ]);
 
         \${$record} = new {$class}(\$validated);
-        \${$record}->user()->associate(auth()->user());
+        \${$record}->user()->associate(\$request->user());
         \${$record}->save();
 
-        return redirect()->route('{$name}.index')->with('success', __('{$label} created successfully.'));
+        return back()->with('success', __('{$label} created successfully.'));
     }
 
-    public function edit({$class} \${$record}): View
+    public function edit(Request \$request, {$class} \${$record}): View
     {
-        \$this->authorizeOwner(\${$record});
+        \$this->authorizeOwner(\$request, \${$record});
 
         return view('{$name}::edit', compact('{$record}'));
     }
 
     public function update(Request \$request, {$class} \${$record}): RedirectResponse
     {
-        \$this->authorizeOwner(\${$record});
+        \$this->authorizeOwner(\$request, \${$record});
 
         \$validated = \$request->validate([
             'enabled' => ['required', 'boolean'],
@@ -424,20 +424,22 @@ class {$class}Controller extends Controller
         return redirect()->route('{$name}.index')->with('success', __('{$label} updated successfully.'));
     }
 
-    public function toggle({$class} \${$record}): RedirectResponse
+    public function toggle(Request \$request, {$class} \${$record}): RedirectResponse
     {
-        \$this->authorizeOwner(\${$record});
+        \$this->authorizeOwner(\$request, \${$record});
+
         \${$record}->update(['enabled' => ! \${$record}->enabled]);
 
         return back()->with('success', __('{$label} updated successfully.'));
     }
 
-    public function destroy({$class} \${$record}): RedirectResponse
+    public function destroy(Request \$request, {$class} \${$record}): RedirectResponse
     {
-        \$this->authorizeOwner(\${$record});
+        \$this->authorizeOwner(\$request, \${$record});
+
         \${$record}->delete();
 
-        return redirect()->route('{$name}.index')->with('success', __('{$label} deleted successfully.'));
+        return back()->with('success', __('{$label} deleted successfully.'));
     }
 
     public function bulkDelete(Request \$request): RedirectResponse
@@ -447,23 +449,23 @@ class {$class}Controller extends Controller
             'ids.*' => ['required', 'integer', 'distinct'],
         ]);
 
-        DB::transaction(function () use (\$validated): void {
+        DB::transaction(function () use (\$validated, \$request): void {
             {$class}::query()
-                ->where('user_id', auth()->id())
+                ->where('user_id', \$request->user()->getAuthIdentifier())
                 ->whereIn('id', \$validated['ids'])
                 ->delete();
         });
 
-        return redirect()->route('{$name}.index')->with('success', __('Selected {$pluralLabel} were deleted.'));
+        return back()->with('success', __('Selected {$pluralLabel} were deleted.'));
     }
 
-    public function export(): StreamedResponse
+    public function export(Request \$request): StreamedResponse
     {
         return \\Helper::csvDownload(
             '{$records}.csv',
             ['id', 'user_id', 'enabled', 'name', 'avatar', 'data', 'created_at', 'updated_at'],
             {$class}::query()
-                ->where('user_id', auth()->id())
+                ->where('user_id', \$request->user()->getAuthIdentifier())
                 ->orderBy('id')
                 ->cursor()
                 ->map(static fn ({$class} \${$record}): array => [
@@ -580,15 +582,15 @@ class {$class}Controller extends Controller
             ]);
         }
 
-        DB::transaction(function () use (\$records): void {
+        DB::transaction(function () use (\$records, \$request): void {
             foreach (\$records as \$attributes) {
                 \${$record} = new {$class}(\$attributes);
-                \${$record}->user()->associate(auth()->user());
+                \${$record}->user()->associate(\$request->user());
                 \${$record}->save();
             }
         });
 
-        return redirect()->route('{$name}.index')->with('success', __('Imported :count {$pluralLabel}.', [
+        return back()->with('success', __('Imported :count {$pluralLabel}.', [
             'count' => count(\$records),
         ]));
     }
@@ -609,9 +611,13 @@ class {$class}Controller extends Controller
         return \$decodedData;
     }
 
-    private function authorizeOwner({$class} \${$record}): void
+    private function authorizeOwner(Request \$request, {$class} \${$record}): void
     {
-        abort_unless(\${$record}->user_id === auth()->id(), 403, __('You are not the owner of this {$singularLabel}.'));
+        abort_unless(
+            (string) \${$record}->user_id === (string) \$request->user()->getAuthIdentifier(),
+            403,
+            __('You are not the owner of this {$singularLabel}.'),
+        );
     }
 }
 PHP;
@@ -630,114 +636,120 @@ PHP;
 @section('page-heading', __('{$recordsLabel} overview'))
 
 @section('content')
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
-        <div>
-            <h1 class="h3 fw-bold mb-1">@lang('{$recordsLabel}')</h1>
-            <p class="text-body-secondary mb-0">@lang('Search and manage {$recordsLabel} across your workspace.')</p>
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">@lang('{$recordsLabel}')</h1>
+        <p class="text-body-secondary mb-0">@lang('Search and manage {$recordsLabel} across your workspace.')</p>
+    </div>
+    <x-button variant="dark" type="button" data-bs-toggle="modal" data-bs-target="#createRecordModal">
+        <i class="fa-solid fa-plus me-2"></i>@lang('Add New {$recordLabel}')
+    </x-button>
+</div>
+
+<x-card>
+    <div class="d-flex flex-column flex-lg-row justify-content-between gap-3 mb-3">
+        <form action="{{ route('{$name}.index') }}" method="GET" class="d-flex gap-2">
+            <div class="flex-grow-1">
+                <x-input name="search" id="search" type="search" label="" :value="request('search')" icon="fa-solid fa-magnifying-glass text-body-secondary" placeholder="Search {$recordsLabel}..." aria-label="Search {$recordsLabel}" />
+            </div>
+            <x-button variant="secondary" outline type="submit">@lang('Search')</x-button>
+        </form>
+        <div class="d-flex gap-2">
+            <x-button variant="secondary" outline type="button" data-bs-toggle="modal" data-bs-target="#importRecordsModal">
+                <i class="fa-solid fa-file-import me-2"></i>@lang('Import')
+            </x-button>
+            <a href="{{ route('{$name}.export') }}" class="btn btn-outline-secondary"><i class="fa-solid fa-file-export me-2"></i>@lang('Export')</a>
         </div>
-        <x-button variant="dark" type="button" data-bs-toggle="modal" data-bs-target="#createRecordModal">
-            <i class="fa-solid fa-plus me-2"></i>@lang('Add New {$recordLabel}')
-        </x-button>
     </div>
 
-    <x-card>
-        <div class="d-flex flex-column flex-lg-row justify-content-between gap-3 mb-3">
-            <form action="{{ route('{$name}.index') }}" method="GET" class="d-flex gap-2">
-                <div class="flex-grow-1">
-                    <x-input name="search" id="search" type="search" label="" :value="request('search')" icon="fa-solid fa-magnifying-glass text-body-secondary" placeholder="Search {$recordsLabel}..." aria-label="Search {$recordsLabel}" />
-                </div>
-                <x-button variant="secondary" outline type="submit">@lang('Search')</x-button>
-            </form>
-            <div class="d-flex gap-2">
-                <x-button variant="secondary" outline type="button" data-bs-toggle="modal" data-bs-target="#importRecordsModal">
-                    <i class="fa-solid fa-file-import me-2"></i>@lang('Import')
-                </x-button>
-                <a href="{{ route('{$name}.export') }}" class="btn btn-outline-secondary"><i class="fa-solid fa-file-export me-2"></i>@lang('Export')</a>
-            </div>
+    <form action="{{ route('{$name}.bulk-destroy') }}" method="POST" data-bulk-delete-form>
+        @csrf
+        @method('DELETE')
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <span class="small text-body-secondary">{{ \${$records}->total() }} @lang('{$recordsLabel} found')</span>
+            <x-button variant="danger" outline size="sm" type="submit" data-bulk-delete-button hidden><i class="fa-solid fa-trash-can me-1"></i>@lang('Bulk Delete')</x-button>
         </div>
-
-        <form action="{{ route('{$name}.bulk-destroy') }}" method="POST" data-bulk-delete-form>
-            @csrf
-            @method('DELETE')
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="small text-body-secondary">{{ \${$records}->total() }} @lang('{$recordsLabel} found')</span>
-                <x-button variant="danger" outline size="sm" type="submit" data-bulk-delete-button hidden><i class="fa-solid fa-trash-can me-1"></i>@lang('Bulk Delete')</x-button>
-            </div>
-            <div class="table-responsive">
-                <table class="table align-middle table-hover mb-0">
-                    <thead>
+        <div class="table-responsive">
+            <table class="table align-middle table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col" style="width:2.5rem"><input class="form-check-input" type="checkbox" aria-label="Select all rows" data-select-all="input[name='ids[]']"></th>
+                        <th scope="col">@lang('Name')</th>
+                        <th scope="col">@lang('Data')</th>
+                        <th scope="col" class="text-end">@lang('Actions')</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse (\${$records} as \${$record})
                         <tr>
-                            <th scope="col" style="width:2.5rem"><input class="form-check-input" type="checkbox" aria-label="Select all rows" data-select-all="input[name='ids[]']"></th>
-                            <th scope="col">@lang('Name')</th>
-                            <th scope="col">@lang('Data')</th>
-                            <th scope="col" class="text-end">@lang('Actions')</th>
+                            <td><input class="form-check-input" type="checkbox" name="ids[]" value="{{ \${$record}->getKey() }}" aria-label="Select row"></td>
+                            <td class="text-body-secondary"><div class="d-flex align-items-center gap-2"><x-avatar :src="\${$record}->avatar" :name="\${$record}->name" />{{ \${$record}->name }}</div></td>
+                            <td class="text-body-secondary">{{ \${$record}->data === null ? '' : \Illuminate\Support\Str::limit(json_encode(\${$record}->data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 37, '...') }}</td>
+                            <td class="text-end text-nowrap">
+                                <button type="submit" form="toggle-{$name}-{{ \${$record}->getKey() }}" class="btn btn-sm btn-outline-{{ \${$record}->enabled ? 'success' : 'secondary' }}" title="{$label} {{ \${$record}->enabled ? 'enabled' : 'disabled' }}. Click to change!" aria-label="Toggle enabled"><i class="fa-solid fa-toggle-{{ \${$record}->enabled ? 'on' : 'off' }}"></i></button>
+                                <a href="{{ route('{$name}.edit', \${$record}) }}" class="btn btn-sm btn-outline-primary" title="Edit {$record}" aria-label="Edit {$record}"><i class="fa-solid fa-pen-to-square"></i></a>
+                                <x-button variant="danger" outline size="sm" type="button" data-bs-toggle="modal" data-bs-target="#delete-{$name}-modal-{{ \${$record}->getKey() }}" title="Delete {$record}" aria-label="Delete {$record}"><i class="fa-solid fa-trash-can"></i></x-button>
+                            </td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        @forelse (\${$records} as \${$record})
-                            <tr>
-                                <td><input class="form-check-input" type="checkbox" name="ids[]" value="{{ \${$record}->getKey() }}" aria-label="Select row"></td>
-                                <td class="text-body-secondary"><div class="d-flex align-items-center gap-2"><x-avatar :src="\${$record}->avatar" :name="\${$record}->name" />{{ \${$record}->name }}</div></td>
-                                <td class="text-body-secondary">{{ \${$record}->data === null ? '' : \Illuminate\Support\Str::limit(json_encode(\${$record}->data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 37, '...') }}</td>
-                                <td class="text-end text-nowrap">
-                                    <a href="{{ route('{$name}.toggle', \${$record}) }}" class="btn btn-sm btn-outline-{{ \${$record}->enabled ? 'success' : 'secondary' }}" title="{$label} {{ \${$record}->enabled ? 'enabled' : 'disabled' }}. Click to change!" aria-label="Toggle enabled"><i class="fa-solid fa-toggle-{{ \${$record}->enabled ? 'on' : 'off' }}"></i></a>
-                                    <a href="{{ route('{$name}.edit', \${$record}) }}" class="btn btn-sm btn-outline-primary" title="Edit {$record}" aria-label="Edit {$record}"><i class="fa-solid fa-pen-to-square"></i></a>
-                                    <x-button variant="danger" outline size="sm" type="button" data-bs-toggle="modal" data-bs-target="#deleteRecordModal" :data-delete-url="route('{$name}.destroy', \${$record})" :data-delete-name="\${$record}->name" title="Delete {$record}" aria-label="Delete {$record}"><i class="fa-solid fa-trash-can"></i></x-button>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr><td colspan="5"><x-empty-state title="No {$recordsLabel} found" description="Try another search or add a new {$recordLabel}." /></td></tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 border-top pt-3 mt-2">
-                <span class="small text-body-secondary">@lang('Showing') {{ \${$records}->firstItem() ?? 0 }}–{{ \${$records}->lastItem() ?? 0 }} @lang('of') {{ \${$records}->total() }}</span>
-                {{ \${$records}->links('pagination::bootstrap-5') }}
-            </div>
-        </form>
-    </x-card>
+                    @empty
+                        <tr><td colspan="5"><x-empty-state title="No {$recordsLabel} found" description="Try another search or add a new {$recordLabel}." /></td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 border-top pt-3 mt-2">
+            <span class="small text-body-secondary">@lang('Showing') {{ \${$records}->firstItem() ?? 0 }}–{{ \${$records}->lastItem() ?? 0 }} @lang('of') {{ \${$records}->total() }}</span>
+            {{ \${$records}->links('pagination::bootstrap-5') }}
+        </div>
+    </form>
+</x-card>
 
-    <x-modal id="deleteRecordModal" title="Delete {$recordLabel}?" data-delete-modal>
-        <form id="delete-{$name}-form" method="POST" action="{{ route('{$name}.index') }}" data-delete-form>
+<x-modal id="importRecordsModal" title="Import {$recordsLabel}">
+    <form id="import-{$name}-form" method="POST" action="{{ route('{$name}.import') }}" enctype="multipart/form-data">
+        @csrf
+        <div class="mb-3">
+            <label class="form-label" for="import-file">@lang('CSV file')</label>
+            <input class="form-control @error('file') is-invalid @enderror" type="file" id="import-file" name="file" accept=".csv,text/csv" required>
+            @error('file')<div class="invalid-feedback d-block">{{ \$message }}</div>@enderror
+        </div>
+        <p class="small text-body-secondary mb-2">@lang('CSV columns and example row:')</p>
+        <pre class="bg-body-tertiary p-3 rounded small"><code>enabled,name,avatar,data
+1,Example,https://picsum.photos/200/300,{"key":"value"}</code></pre>
+    </form>
+    <x-slot:footer>
+        <x-button variant="light" type="button" data-bs-dismiss="modal">@lang('Cancel')</x-button>
+        <x-button variant="dark" type="submit" form="import-{$name}-form">@lang('Import')</x-button>
+    </x-slot:footer>
+</x-modal>
+
+<x-modal id="createRecordModal" title="Add New {$recordLabel}">
+    <form id="create-{$name}-form" method="POST" action="{{ route('{$name}.store') }}">
+        @csrf
+        <x-input name="name" id="new-name" label="Name" icon="fa-solid fa-tag" required />
+    </form>
+    <x-slot:footer>
+        <x-button variant="light" type="button" data-bs-dismiss="modal">@lang('Cancel')</x-button>
+        <x-button variant="dark" type="submit" form="create-{$name}-form">@lang('Create {$recordLabel}')</x-button>
+    </x-slot:footer>
+</x-modal>
+
+@foreach (\${$records} as \${$record})
+    <form id="toggle-{$name}-{{ \${$record}->getKey() }}" method="POST" action="{{ route('{$name}.toggle', \${$record}) }}">
+        @csrf
+        @method('PATCH')
+    </form>
+    <x-modal id="delete-{$name}-modal-{{ \${$record}->getKey() }}" title="Delete {$recordLabel}?">
+        <form id="delete-{$name}-form-{{ \${$record}->getKey() }}" method="POST" action="{{ route('{$name}.destroy', \${$record}) }}">
             @csrf
             @method('DELETE')
-            @lang('Are you sure you want to delete') <strong data-delete-name></strong>? @lang('This action cannot be undone.')
+            @lang('Are you sure you want to delete') <strong>{{ \${$record}->name }}</strong>? @lang('This action cannot be undone.')
         </form>
         <x-slot:footer>
             <x-button variant="light" type="button" data-bs-dismiss="modal">@lang('Cancel')</x-button>
-            <x-button variant="danger" type="submit" form="delete-{$name}-form">@lang('Delete {$recordLabel}')</x-button>
+            <x-button variant="danger" type="submit" form="delete-{$name}-form-{{ \${$record}->getKey() }}">@lang('Delete {$recordLabel}')</x-button>
         </x-slot:footer>
     </x-modal>
-
-    <x-modal id="importRecordsModal" title="Import {$recordsLabel}">
-        <form id="import-{$name}-form" method="POST" action="{{ route('{$name}.import') }}" enctype="multipart/form-data">
-            @csrf
-            <div class="mb-3">
-                <label class="form-label" for="import-file">@lang('CSV file')</label>
-                <input class="form-control @error('file') is-invalid @enderror" type="file" id="import-file" name="file" accept=".csv,text/csv" required>
-                @error('file')<div class="invalid-feedback d-block">{{ \$message }}</div>@enderror
-            </div>
-            <p class="small text-body-secondary mb-2">@lang('CSV columns and example row:')</p>
-            <pre class="bg-body-tertiary p-3 rounded small"><code>enabled,name,avatar,data
-1,Example,https://picsum.photos/200/300,{"key":"value"}</code></pre>
-        </form>
-        <x-slot:footer>
-            <x-button variant="light" type="button" data-bs-dismiss="modal">@lang('Cancel')</x-button>
-            <x-button variant="dark" type="submit" form="import-{$name}-form">@lang('Import')</x-button>
-        </x-slot:footer>
-    </x-modal>
-
-    <x-modal id="createRecordModal" title="Add New {$recordLabel}">
-        <form id="create-{$name}-form" method="POST" action="{{ route('{$name}.store') }}">
-            @csrf
-            <x-input name="name" id="new-name" label="Name" icon="fa-solid fa-tag" required />
-        </form>
-        <x-slot:footer>
-            <x-button variant="light" type="button" data-bs-dismiss="modal">@lang('Cancel')</x-button>
-            <x-button variant="dark" type="submit" form="create-{$name}-form">@lang('Create {$recordLabel}')</x-button>
-        </x-slot:footer>
-    </x-modal>
+@endforeach
 @endsection
 BLADE;
     }
@@ -753,32 +765,32 @@ BLADE;
 @section('page-heading', __('Edit {$label}'))
 
 @section('content')
-    <div class="mb-4">
-        <h1 class="h3 fw-bold mb-1">@lang('Edit {$label}')</h1>
-        <p class="text-body-secondary mb-0">{{ \${$record}->name }}</p>
-    </div>
+<div class="mb-4">
+    <h1 class="h3 fw-bold mb-1">@lang('Edit {$label}')</h1>
+    <p class="text-body-secondary mb-0">{{ \${$record}->name }}</p>
+</div>
 
-    <x-card>
-        <form method="POST" action="{{ route('{$name}.update', \${$record}) }}">
-            @csrf
-            @method('PUT')
-            <div class="row row-cols-md-2 g-3 pb-4">
-                <x-select name="enabled" id="edit-enabled" label="Enabled" :value="\${$record}->enabled">
-                    <option value="1" @selected((string) old('enabled', (int) \${$record}->enabled) === '1')>Yes</option>
-                    <option value="0" @selected((string) old('enabled', (int) \${$record}->enabled) === '0')>No</option>
-                </x-select>
-                <x-input name="name" id="edit-name" :value="\${$record}->name" label="Name" icon="fa-solid fa-tag" required />
-                <x-input name="avatar" id="edit-avatar" :value="\${$record}->avatar" label="Avatar" icon="fa-solid fa-image" />
-            </div>
-            <div class="pb-4">
-                <x-textarea name="data" id="edit-data" value="{!! old('data', \${$record}->data === null ? '' : json_encode(\${$record}->data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) !!}" icon="fa-solid fa-file-lines" rows="5" />
-            </div>
-            <div class="d-flex justify-content-end gap-2 border-top pt-3">
-                <a href="{{ route('{$name}.index') }}" class="btn btn-light">@lang('Cancel')</a>
-                <x-button variant="dark" type="submit">@lang('Save changes')</x-button>
-            </div>
-        </form>
-    </x-card>
+<x-card>
+    <form method="POST" action="{{ route('{$name}.update', \${$record}) }}">
+        @csrf
+        @method('PUT')
+        <div class="row row-cols-md-2 g-3 pb-4">
+            <x-select name="enabled" id="edit-enabled" label="Enabled" :value="\${$record}->enabled">
+                <option value="1" @selected((string) old('enabled', (int) \${$record}->enabled) === '1')>Yes</option>
+                <option value="0" @selected((string) old('enabled', (int) \${$record}->enabled) === '0')>No</option>
+            </x-select>
+            <x-input name="name" id="edit-name" :value="\${$record}->name" label="Name" icon="fa-solid fa-tag" required />
+            <x-input name="avatar" id="edit-avatar" :value="\${$record}->avatar" label="Avatar" icon="fa-solid fa-image" />
+        </div>
+        <div class="pb-4">
+            <x-textarea name="data" id="edit-data" value="{!! old('data', \${$record}->data === null ? '' : json_encode(\${$record}->data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) !!}" icon="fa-solid fa-file-lines" rows="8" />
+        </div>
+        <div class="d-flex justify-content-end gap-2 border-top pt-3">
+            <a href="{{ route('{$name}.index') }}" class="btn btn-light">@lang('Cancel')</a>
+            <x-button variant="dark" type="submit">@lang('Save changes')</x-button>
+        </div>
+    </form>
+</x-card>
 @endsection
 BLADE;
     }

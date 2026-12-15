@@ -1,18 +1,141 @@
+@php
+    use Illuminate\Support\Str;
+@endphp
+
 @extends('layouts.main')
 
 @section('title', __('Profile'))
 @section('page-heading', __('User Profile'))
 
 @section('content')
-<div>
-    <h1 class="h3 fw-bold mb-1">@lang('User Profile')</h1>
-    <p class="text-body-secondary mb-0">@lang('Update the name and email address associated with your account.')</p>
-</div>
+@if (class_exists(\Arrocy\Order\OrderServiceProvider::class))
+    <x-card class="my-3">
+        <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 mb-3">
+            <h1 class="h3 fw-bold mb-0">@lang('My Orders')</h1>
+            <div class="d-flex flex-wrap gap-2">
+                <x-button variant="secondary" outline type="button" data-bs-toggle="modal" data-bs-target="#newOrderModal">
+                    <i class="fa-solid fa-basket-shopping me-2"></i>@lang('New Order')
+                </x-button>
+                <a href="{{ route('profile.order.export') }}" class="btn btn-outline-secondary"><i class="fa-solid fa-file-export me-2"></i>@lang('Export')</a>
+            </div>
+        </div>
+
+        <form action="{{ route('profile.order.bulk-destroy') }}" method="POST" data-bulk-delete-form>
+            @csrf
+            @method('DELETE')
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="small text-body-secondary">{{ $orders->total() }} @lang('Orders found')</span>
+                <x-button variant="danger" outline size="sm" type="submit" data-bulk-delete-button hidden><i class="fa-solid fa-trash-can me-1"></i>@lang('Bulk Delete')</x-button>
+            </div>
+            <div class="table-responsive">
+                <table class="table align-middle table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col" style="width:2.5rem"><input class="form-check-input" type="checkbox" aria-label="Select all rows" data-select-all="input[name='ids[]']"></th>
+                            <th scope="col">@lang('ID')</th>
+                            <th scope="col">@lang('Name')</th>
+                            <th scope="col">@lang('Product')</th>
+                            <th scope="col">@lang('Amount')</th>
+                            <th scope="col">@lang('Gateway')</th>
+                            <th scope="col">@lang('Status')</th>
+                            <th scope="col" class="text-end">@lang('Actions')</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($orders as $order)
+                            <tr>
+                                <td><input class="form-check-input" type="checkbox" name="ids[]" value="{{ $order->getKey() }}" aria-label="Select row"></td>
+                                <td class="text-body-secondary">{{ $order->id }}</td>
+                                <td class="text-body-secondary">{{ $order->user->name ?? 'N/A' }}</td>
+                                <td class="text-body-secondary">{{ $order->product->name ?? 'N/A' }}</td>
+                                <td class="text-body-secondary">{{ $order->currency_code }}{{ number_format((float) $order->currency_amount, $order->currencyDecimalPlaces()) }}</td>
+                                <td class="text-body-secondary">{{ $order->paygate->name ?? 'N/A' }}</td>
+                                <td class="text-body-secondary">
+                                    <span class="badge bg-{{ $order->status === 'paid' ? 'success' : ($order->status === 'failed' ? 'danger' : 'secondary') }}">
+                                        {{ ucfirst($order->status) }}
+                                    </span>
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    @if ($order->status !== 'paid')
+                                    @if ($order->paygate?->enabled && $order->paygate?->name !== 'offline')
+                                    <x-button variant="primary" outline size="sm" type="submit" form="resume-payment-form-{{ $order->getKey() }}" :title="__('Resume payment')" :aria-label="__('Resume payment')"><i class="fa-solid fa-forward me-1"></i></x-button>
+                                    @endif
+                                    <x-button variant="danger" outline size="sm" type="button" data-bs-toggle="modal" data-bs-target="#delete-profile-order-modal-{{ $order->getKey() }}" title="Delete order" aria-label="Delete order"><i class="fa-solid fa-trash-can"></i></x-button>
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="5"><x-empty-state title="No Orders found" description="Try another search or add a new Order." /></td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 border-top pt-3 mt-2">
+                <span class="small text-body-secondary">@lang('Showing') {{ $orders->firstItem() ?? 0 }}–{{ $orders->lastItem() ?? 0 }} @lang('of') {{ $orders->total() }}</span>
+                {{ $orders->links('pagination::bootstrap-5') }}
+            </div>
+        </form>
+
+        @foreach ($orders as $order)
+            @if ($order->status !== 'paid' && $order->paygate?->enabled && $order->paygate?->name !== 'offline')
+                <form id="resume-payment-form-{{ $order->getKey() }}" class="d-none" method="POST" action="{{ route('order.payment.resume', $order) }}" data-submit-animation-form>
+                    @csrf
+                </form>
+            @endif
+        @endforeach
+    </x-card>
+
+    <x-modal id="newOrderModal" title="New Order">
+        <form id="new-order-form" method="POST" action="{{ route('order.checkout') }}" data-submit-animation-form>
+            @csrf
+            <x-select name="product_id" label="Plan" class="mb-3">
+                @foreach($products as $product)
+                @if (strtolower($product->name) === 'free') @continue @endif
+                    <option value="{{ $product->id }}"><x-avatar :src="$product->avatar" :name="$product->name" />{{ Str::headline($product->name) }} [{{ setting('currency_symbol') }}{{ number_format($product->price) }}] [{{ $product->data['max_sessions'] ?? 0 }} @lang('sessions')] [{{ $product->data['duration'] ?? 0 }} @lang('days')]</option>
+                @endforeach
+            </x-select>
+            <x-select name="paygate_id" label="Payment Gateways" class="mb-3" required>
+                @forelse($paygates as $paygate)
+                    <option value="{{ $paygate->id }}">{{ strtoupper($paygate->name) }}</option>
+                @empty
+                    <option value="" disabled selected>No payment gateway available</option>
+                @endforelse
+            </x-select>
+            <x-slot:footer>
+                <x-button variant="light" type="button" data-bs-dismiss="modal">@lang('Cancel')</x-button>
+                <x-button variant="dark" type="submit" form="new-order-form">@lang('Create Order')</x-button>
+            </x-slot:footer>
+        </form>
+    </x-modal>
+
+    <div class="submit-animation-overlay d-none" data-submit-animation-overlay aria-hidden="true">
+        <div class="text-center text-white p-4" role="status" aria-live="polite" aria-busy="true">
+            <span class="spinner-border mb-3" aria-hidden="true"></span>
+            <p class="fw-semibold mb-0">@lang('Preparing your secure checkout...')</p>
+            <span class="visually-hidden">@lang('Please wait')</span>
+        </div>
+    </div>
+
+    @foreach ($orders as $order)
+        @if ($order->status === 'paid') @continue @endif
+        <x-modal id="delete-profile-order-modal-{{ $order->getKey() }}" title="Delete Order?">
+            <form id="delete-profile-order-form-{{ $order->getKey() }}" method="POST" action="{{ route('profile.order.destroy', $order) }}">
+                @csrf
+                @method('DELETE')
+                @lang('Are you sure you want to delete') <strong>{{ $order->id }}</strong>? @lang('This action cannot be undone.')
+            </form>
+            <x-slot:footer>
+                <x-button variant="light" type="button" data-bs-dismiss="modal">@lang('Cancel')</x-button>
+                <x-button variant="danger" type="submit" form="delete-profile-order-form-{{ $order->getKey() }}">@lang('Delete Order')</x-button>
+            </x-slot:footer>
+        </x-modal>
+    @endforeach
+@endif
 
 <x-card class="my-3">
     <div class="d-flex align-items-center gap-3">
         <x-avatar :src="$user->avatar" :name="$user->name" size="xl" />
-        <div><h2 class="h5 fw-bold mb-1">{{ $user->name }}</h2><p class="text-body-secondary mb-0">@lang('Account profile')</p></div>
+        <div><h2 class="h5 fw-bold mb-1">{{ $user->name }} @lang('Profile')</h2><p class="text-body-secondary mb-0">@lang('Update the name and email address associated with your account.')</p></div>
     </div>
     <form method="POST" action="{{ route('profile.update', $user) }}">
         @csrf
@@ -34,162 +157,41 @@
     </form>
 </x-card>
 
-@if (class_exists(\Arrocy\Saas\SaasServiceProvider::class))
-    <x-card class="my-3">
-        <div class="d-flex align-items-center gap-3 mb-3">
-            <x-avatar :src="$subscription->pricing->avatar" :name="$subscription->pricing->name" size="xl" />
-            <div>
-                <h2 class="h5 fw-bold mb-1">{{ strtoupper($subscription->pricing->name) }}</h2>
-                <p class="text-body-secondary mb-0">@lang('Subscription status: :status', ['status' => ucfirst($subscription->status)])</p>
-                <p class="text-body-secondary mb-0">@lang('Valid from :start to :end', ['start' => $subscription->starts_at->format('M d, Y'), 'end' => $subscription->ends_at->format('M d, Y')])</p>
-                <ul class="mb-0 ps-3">
-                    @foreach ($subscription->pricing->features as $key => $value)
-                    <li>{{ $key }}: {{ short_num($value) }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        </div>
-        <div class="d-flex flex-column flex-lg-row justify-content-between gap-3 mb-3">
-            @if ($subscription->pricing->name !== 'free' && !$subscription->gateway_subscription_id)
-            <x-button variant="dark" type="button" data-bs-toggle="modal" data-bs-target="#extendSubscriptionModal-{{ $subscription->id }}">
-                <i class="fa-solid fa-forward me-2"></i>@lang('Extend Subscription')
-            </x-button>
-            @endif
-            @if ($subscription->gateway_subscription_id && !$subscription->cancel_at_period_end)
-            <form method="POST" action="{{ route('saas.subscription.cancel', $subscription) }}" onsubmit="return confirm('{{ __('Cancel automatic renewal?') }}')">
-                @csrf
-                <x-button variant="danger" type="submit"><i class="fa-solid fa-ban me-2"></i>@lang('Cancel Subscription')</x-button>
-            </form>
-            @endif
-            <x-button variant="dark" type="button" data-bs-toggle="modal" data-bs-target="#changeSubscriptionModal-{{ $subscription->id }}">
-                <i class="fa-solid fa-retweet me-2"></i>@lang('Change Subscription')
-            </x-button>
-        </div>
-    </x-card>
-
-    @if ($subscription->pricing->name !== 'free')
-    <x-modal id="extendSubscriptionModal-{{ $subscription->id }}" title="Extend Subscription">
-        <form id="extend-subscription-form" method="POST" action="{{ route('saas.subscription.extend', $subscription) }}">
-            @csrf
-            <x-select name="paygate_id" label="Payment Gateways" class="mb-3" required>
-                @forelse($paygates as $paygate)
-                    <option value="{{ $paygate->id }}">{{ strtoupper($paygate->name) }}</option>
-                @empty
-                    <option value="" disabled selected>No payment gateway available</option>
-                @endforelse
-            </x-select>
-        </form>
-        <x-slot:footer>
-            <x-button variant="light" type="button" data-bs-dismiss="modal">@lang('Cancel')</x-button>
-            <x-button variant="dark" type="submit" form="extend-subscription-form">@lang('Extend')</x-button>
-        </x-slot:footer>
-    </x-modal>
-    @endif
-
-    <x-modal id="changeSubscriptionModal-{{ $subscription->id }}" title="Change Subscription">
-        <form id="change-subscription-form" method="POST" action="{{ route('saas.subscription.change', $subscription) }}">
-            @csrf
-            <x-select name="pricing_id" label="Plan" class="mb-3">
-                @foreach($pricings as $pricing)
-                    @if ($pricing->id === $subscription->pricing->id) @continue @endif
-                    <option value="{{ $pricing->id }}"><x-avatar :src="$pricing->avatar" :name="$pricing->name" />{{ strtoupper($pricing->name) }} [{{ setting('currency_code') }} {{ number_format($pricing->price) }}] [{{ short_num($pricing->credit) }} @lang('credits')] [{{ $pricing->duration }} @lang('days')]</option>
-                @endforeach
-            </x-select>
-            <x-select name="paygate_id" label="Payment Gateways" class="mb-3" required>
-                @forelse($paygates as $paygate)
-                    <option value="{{ $paygate->id }}">{{ strtoupper($paygate->name) }}</option>
-                @empty
-                    <option value="" disabled selected>No payment gateway available</option>
-                @endforelse
-            </x-select>
-        </form>
-        <x-slot:footer>
-            <x-button variant="light" type="button" data-bs-dismiss="modal">@lang('Cancel')</x-button>
-            <x-button variant="dark" type="submit" form="change-subscription-form">@lang('Change')</x-button>
-        </x-slot:footer>
-    </x-modal>
-
-    <x-card class="my-3">
-        <div class="d-flex align-items-center gap-3">
-            <x-avatar :src="$user->avatar" :name="$user->name" size="xl" />
-            <div><h2 class="h5 fw-bold mb-1">{{ $user->name }}</h2><p class="text-body-secondary mb-0">@lang('Orders')</p></div>
-        </div>
-        <div class="d-flex justify-content-between align-items-center mb-2">
-            <span class="small text-body-secondary">{{ $orders->total() }} @lang('orders found')</span>
-            <x-button variant="primary" outline size="sm" type="submit"><i class="fa-solid fa-file-export me-1"></i>@lang('Export')</x-button>
-        </div>
-        <div class="table-responsive">
-            <table class="table align-middle table-hover mb-0">
-                <thead>
-                    <tr>
-                        <th scope="col">@lang('Reference')</th>
-                        <th scope="col">@lang('Name')</th>
-                        <th scope="col">@lang('Plan')</th>
-                        <th scope="col">@lang('Amount')</th>
-                        <th scope="col">@lang('Status')</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse ($orders as $order)
-                        @php
-                            $recordId = $order->getKey();
-                        @endphp
-                        <tr>
-                            <td>{{ $order->reference }}</td>
-                            <td>{{ $order->user->name }}</td>
-                            <td>{{ strtoupper($order->pricing->name) }}</td>
-                            <td>{{ number_format($order->amount) }}</td>
-                            <td>{{ strtoupper($order->status) }}</td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="7"><x-empty-state title="No orders found" description="Try another search or add a new order." /></td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 border-top pt-3 mt-2">
-            <span class="small text-body-secondary">@lang('Showing') {{ $orders->firstItem() ?? 0 }}–{{ $orders->lastItem() ?? 0 }} @lang('of') {{ $orders->total() }}</span>
-            {{ $orders->links('pagination::bootstrap-5') }}
-        </div>
-    </x-card>
-@endif
-
 @if (! $user->hasRole('admin') && setting('user_delete_account_enabled'))
-<x-card class="my-3 border-danger">
-    <div class="d-flex align-items-center gap-2 text-danger mb-3">
-        <i class="fa-solid fa-triangle-exclamation"></i>
-        <h2 class="h5 fw-bold mb-0">@lang('Delete Account')</h2>
-    </div>
-    <p class="mb-3">
-        @lang('Deleting your account permanently removes your subscription, wallet or credit balance, orders and payment history, and other data associated with your account from our database.')
-        @lang('Any active automatic renewal will be canceled with its payment provider before deletion.')
-        <strong>@lang('This action cannot be undone, and the data cannot be restored.')</strong>
-    </p>
-    <form method="POST" action="{{ route('profile.destroy') }}">
-        @csrf
-        @method('DELETE')
-        <div class="row g-3 align-items-end">
-            <div class="col-md-6">
-                <x-input name="password" type="password" autocomplete="current-password" required />
-            </div>
-            <div class="col-12">
-                <div class="form-check">
-                    <input class="form-check-input @error('confirm_deletion') is-invalid @enderror" type="checkbox" name="confirm_deletion" id="confirm-deletion" value="1" required>
-                    <label class="form-check-label" for="confirm-deletion">
-                        @lang('I understand that this deletion is permanent and cannot be reversed.')
-                    </label>
-                    @error('confirm_deletion')
-                        <div class="invalid-feedback d-block">{{ $message }}</div>
-                    @enderror
+    <x-card class="my-3 border-danger">
+        <div class="d-flex align-items-center gap-2 text-danger mb-3">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <h2 class="h5 fw-bold mb-0">@lang('Delete Account')</h2>
+        </div>
+        <p class="mb-3">
+            @lang('Deleting your account permanently removes your wallet or credit balance, orders and payment history, and other data associated with your account from our database.')
+            <strong>@lang('This action cannot be undone, and the data cannot be restored.')</strong>
+        </p>
+        <form method="POST" action="{{ route('profile.destroy') }}">
+            @csrf
+            @method('DELETE')
+            <div class="row g-3 align-items-end">
+                <div class="col-md-6">
+                    <x-input name="password" type="password" autocomplete="current-password" required />
+                </div>
+                <div class="col-12">
+                    <div class="form-check">
+                        <input class="form-check-input @error('confirm_deletion') is-invalid @enderror" type="checkbox" name="confirm_deletion" id="confirm-deletion" value="1" required>
+                        <label class="form-check-label" for="confirm-deletion">
+                            @lang('I understand that this deletion is permanent and cannot be reversed.')
+                        </label>
+                        @error('confirm_deletion')
+                            <div class="invalid-feedback d-block">{{ $message }}</div>
+                        @enderror
+                    </div>
+                </div>
+                <div class="col-12">
+                    <x-button variant="danger" type="submit">
+                        <i class="fa-solid fa-trash-can me-2"></i>@lang('Permanently delete my account')
+                    </x-button>
                 </div>
             </div>
-            <div class="col-12">
-                <x-button variant="danger" type="submit">
-                    <i class="fa-solid fa-trash-can me-2"></i>@lang('Permanently delete my account')
-                </x-button>
-            </div>
-        </div>
-    </form>
-</x-card>
+        </form>
+    </x-card>
 @endif
 @endsection

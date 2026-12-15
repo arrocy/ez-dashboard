@@ -308,6 +308,16 @@ a {
     padding-bottom: 6rem;
 }
 
+.submit-animation-overlay {
+    position: fixed;
+    z-index: 2000;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgba(15, 20, 25, .68);
+    backdrop-filter: blur(2px);
+}
+
 .dashboard-footer {
     position: fixed;
     z-index: 1010;

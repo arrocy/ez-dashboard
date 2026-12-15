@@ -46,11 +46,8 @@
                 </thead>
                 <tbody>
                     @forelse ($settings as $setting)
-                        @php
-                            $recordId = $setting->getKey();
-                        @endphp
                         <tr>
-                            <td><input class="form-check-input" type="checkbox" name="ids[]" value="{{ $recordId }}" aria-label="Select row"></td>
+                            <td><input class="form-check-input" type="checkbox" name="ids[]" value="{{ $setting->getKey() }}" aria-label="Select row"></td>
                             <td>{{ $setting->key }}</td>
                             <td class="text-body-secondary">{{ substr($setting->value, 0, 40) }}{{ strlen($setting->value) > 40 ? '...' : '' }}</td>
                             <td class="text-end text-nowrap">
@@ -58,7 +55,7 @@
                                     <i class="fa-solid fa-pen-to-square"></i>
                                 </a>
                                 @if (! in_array($setting->key, $defaultKeys, true))
-                                <x-button variant="danger" outline size="sm" type="button" data-bs-toggle="modal" data-bs-target="#deleteRecordModal" :data-delete-url="route('setting.destroy', $setting)" :data-delete-name="$setting->key" title="Delete setting" aria-label="Delete setting">
+                                <x-button variant="danger" outline size="sm" type="button" data-bs-toggle="modal" data-bs-target="#delete-setting-modal-{{ $setting->getKey() }}" title="Delete setting" aria-label="Delete setting">
                                     <i class="fa-solid fa-trash-can"></i>
                                 </x-button>
                                 @endif
@@ -75,18 +72,6 @@
             {{ $settings->links('pagination::bootstrap-5') }}
         </div>
     </form>
-
-    <x-modal id="deleteRecordModal" title="Delete Setting?" data-delete-modal>
-        <form id="delete-setting-form" method="POST" action="{{ route('setting.index') }}" data-delete-form>
-            @csrf
-            @method('DELETE')
-            @lang('Are you sure you want to delete setting') <strong data-delete-name></strong>? @lang('This action cannot be undone.')
-        </form>
-        <x-slot:footer>
-            <x-button variant="light" type="button" data-bs-dismiss="modal">@lang('Cancel')</x-button>
-            <x-button variant="danger" type="submit" form="delete-setting-form">@lang('Delete setting')</x-button>
-        </x-slot:footer>
-    </x-modal>
 </x-card>
 
 <x-modal id="createRecordModal" title="Add New Setting">
@@ -101,4 +86,19 @@
         <x-button variant="dark" type="submit" form="create-setting-form">@lang('Create setting')</x-button>
     </x-slot:footer>
 </x-modal>
+
+@foreach ($settings as $setting)
+    @if (in_array($setting->key, $defaultKeys, true)) @continue @endif
+    <x-modal id="delete-setting-modal-{{ $setting->getKey() }}" title="Delete Setting?">
+        <form id="delete-setting-form-{{ $setting->getKey() }}" method="POST" action="{{ route('setting.destroy', $setting) }}">
+            @csrf
+            @method('DELETE')
+            @lang('Are you sure you want to delete setting') <strong>{{ $setting->key }}</strong>? @lang('This action cannot be undone.')
+        </form>
+        <x-slot:footer>
+            <x-button variant="light" type="button" data-bs-dismiss="modal">@lang('Cancel')</x-button>
+            <x-button variant="danger" type="submit" form="delete-setting-form-{{ $setting->getKey() }}">@lang('Delete setting')</x-button>
+        </x-slot:footer>
+    </x-modal>
+@endforeach
 @endsection

@@ -12,7 +12,7 @@
     <x-badge variant="primary" pill class="px-3 py-2"><i class="fa-solid fa-circle me-1 small"></i>@lang('Platform overview')</x-badge>
 </div>
 
-<div class="row g-4 mb-4">
+<div class="row row-cols-2 row-cols-lg-3 row-cols-xxl-4 g-3">
     @can('admin')
     <div class="col-md-6">
         <x-card class="h-100">
