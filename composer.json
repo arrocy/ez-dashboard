@@ -92,6 +92,10 @@
     "minimum-stability": "dev",
     "prefer-stable": true,
     "repositories": [{
+        "name": "ez-adminer",
+        "type": "vcs",
+        "url": "https://github.com/arrocy/ez-adminer"
+    },{
         "name": "ez-ai-bot",
         "type": "vcs",
         "url": "https://github.com/arrocy/ez-ai-bot"
