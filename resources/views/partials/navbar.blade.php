@@ -11,7 +11,7 @@
             aria-pressed="false"
             title="{{ __('Toggle compact sidebar') }}"
         >
-            <i class="fa-solid fa-bars" aria-hidden="true"></i>
+            <i class="fa-solid fa-angles-left" aria-hidden="true"></i>
         </button>
         <span class="fw-semibold d-none d-sm-inline">@yield('page-heading', '')</span>
     </div>

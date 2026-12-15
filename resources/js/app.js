@@ -22,6 +22,14 @@ const setSidebarCompact = (isCompact, persist = true) => {
     );
     sidebarToggle.setAttribute('title', isCompact ? 'Expand sidebar' : 'Collapse sidebar');
 
+    const sidebarToggleIcon = sidebarToggle.querySelector('i');
+    if (!sidebarToggleIcon) {
+        throw new Error('The sidebar toggle button is missing its icon.');
+    }
+
+    sidebarToggleIcon.classList.toggle('fa-angles-left', !isCompact);
+    sidebarToggleIcon.classList.toggle('fa-angles-right', isCompact);
+
     if (persist) {
         localStorage.setItem(compactSidebarStorageKey, isCompact ? 'true' : 'false');
     }

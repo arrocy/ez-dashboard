@@ -30,7 +30,7 @@
 </div>
 
 @can('admin')
-<x-card>
+<x-card class="mt-3">
     <h2 class="h5 fw-bold">@lang('Grow your platform')</h2>
     <p class="text-body-secondary mb-3">@lang('Manage accounts and customer workspaces from the navigation. Your platform overview updates as your business grows.')</p>
     <div class="d-flex flex-wrap gap-2">
