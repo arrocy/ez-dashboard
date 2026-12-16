@@ -91,7 +91,7 @@
             <x-select name="product_id" label="Plan" class="mb-3">
                 @foreach($products as $product)
                 @if (strtolower($product->name) === 'free') @continue @endif
-                    <option value="{{ $product->id }}"><x-avatar :src="$product->avatar" :name="$product->name" />{{ Str::headline($product->name) }} [{{ setting('currency_symbol') }}{{ number_format($product->price) }}] [{{ $product->data['max_sessions'] ?? 0 }} @lang('sessions')] [{{ $product->data['duration'] ?? 0 }} @lang('days')]</option>
+                    <option value="{{ $product->id }}"><x-avatar :src="$product->avatar" :name="$product->name" />{{ Str::headline($product->name) }} [{{ setting('currency_symbol') }}{{ number_format($product->price) }}] [{{ data_get($product->data, 'features.max_sessions', 0) }} @lang('sessions')] [{{ data_get($product->data, 'features.duration', 0) }} @lang('days')]</option>
                 @endforeach
             </x-select>
             <x-select name="paygate_id" label="Payment Gateways" class="mb-3" required>

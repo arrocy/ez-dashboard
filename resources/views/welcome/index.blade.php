@@ -198,7 +198,7 @@
                                 <p class="small text-body-secondary mb-0">@lang('Price')</p>
                                 <p class="h4 fw-bold mb-0">{{ setting('currency_symbol') }}{{ number_format($product->price, 2) }}</p>
                             </div>
-                            @foreach ($product->data as $key => $value)
+                            @foreach (data_get($product->data, 'features', []) as $key => $value)
                                 <p class="small text-body-secondary mb-1">{{ Str::headline($key) }}: <span class="fw-semibold text-body">{{ strtolower($key) === 'duration' ? '+' : ''  }}{{ is_int($value) ? short_num($value) : $value }} {{ strtolower($key) === 'duration' ? 'days' : ''  }}</span></p>
                             @endforeach
                             <p class="small text-body-secondary mt-2 mb-3">{{ $product->description }}</p>

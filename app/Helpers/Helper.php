@@ -369,9 +369,9 @@ class Helper
             $paygate = Paygate::create($paygateData);
         }
 
-        $productData = $product->data ?? [];
+        $productData = $product->data ?? config('product.default')[0]['data'] ?? ['features' => ['max_storage' => 5000000, 'max_sessions' => 1, 'duration' => 30]];
         $starts_at = Carbon::now();
-        $ends_at = $starts_at->copy()->addDays(data_get($productData, 'duration', 0));
+        $ends_at = $starts_at->copy()->addDays(data_get($productData, 'features.duration', 0));
         $order = Order::updateOrCreate(['id' => $user->id], [
             'user_id' => $user->id,
             'paygate_id' => $paygate->id,
@@ -381,7 +381,7 @@ class Helper
             'currency_amount' => 0,
             'status' => 'paid',
             'data' => [
-                ...$productData,
+                ...data_get($productData, 'features', []),
                 'starts_at' => $starts_at,
                 'ends_at' => $ends_at,
             ],
