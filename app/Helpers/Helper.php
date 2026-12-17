@@ -363,7 +363,7 @@ class Helper
             $product = Product::create($productDefault);
         }
 
-        $paygate = Paygate::where('name', 'offline')->first();
+        $paygate = Paygate::where('name', 'manual')->first();
         if (empty($paygate)) {
             $paygateData = config('paygate.default')[0];
             $paygate = Paygate::create($paygateData);

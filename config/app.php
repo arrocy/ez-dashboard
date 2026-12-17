@@ -6,6 +6,13 @@ return [
     'admin_name' => env('ADMIN_NAME', 'Administrator'),
     'admin_phone' => env('ADMIN_PHONE', '1234567890'),
     'admin_password' => env('ADMIN_PASSWORD', 'password'),
+    'smtp_mailer_host' => env('MAIL_HOST', ''),
+    'smtp_mailer_port' => env('MAIL_PORT', '587'),
+    'smtp_mailer_encryption' => env('MAIL_ENCRYPTION', 'tls'),
+    'smtp_mailer_username' => env('MAIL_USERNAME', ''),
+    'smtp_mailer_password' => env('MAIL_PASSWORD', ''),
+    'smtp_mailer_from_address' => env('MAIL_FROM_ADDRESS', ''),
+    'smtp_mailer_from_name' => env('MAIL_FROM_NAME', 'Laravel'),
     'version' => '0.1.0',
 
     /*

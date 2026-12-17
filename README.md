@@ -69,7 +69,7 @@ There is no browser-based installer. Configure the application and database from
 
 ## Free Plugin/Addon Installation
 
-Add repositories for WhatsApp Gateway plugins (included: whatsapp, ai-bot, file-manager, phonebook, template) with Composer:
+Add repositories for WhatsApp Gateway plugins (included: whatsapp, ai-bot, phonebook, template) with Composer:
 
 ```sh
 composer config repositories.ez-whatsapp vcs https://github.com/arrocy/ez-whatsapp

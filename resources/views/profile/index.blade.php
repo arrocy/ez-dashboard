@@ -57,7 +57,7 @@
                                 </td>
                                 <td class="text-end text-nowrap">
                                     @if ($order->status !== 'paid')
-                                    @if ($order->paygate?->enabled && $order->paygate?->name !== 'offline')
+                                    @if ($order->paygate?->enabled && $order->paygate?->name !== 'manual')
                                     <x-button variant="primary" outline size="sm" type="submit" form="resume-payment-form-{{ $order->getKey() }}" :title="__('Resume payment')" :aria-label="__('Resume payment')"><i class="fa-solid fa-forward me-1"></i></x-button>
                                     @endif
                                     <x-button variant="danger" outline size="sm" type="button" data-bs-toggle="modal" data-bs-target="#delete-profile-order-modal-{{ $order->getKey() }}" title="Delete order" aria-label="Delete order"><i class="fa-solid fa-trash-can"></i></x-button>
@@ -77,7 +77,7 @@
         </form>
 
         @foreach ($orders as $order)
-            @if ($order->status !== 'paid' && $order->paygate?->enabled && $order->paygate?->name !== 'offline')
+            @if ($order->status !== 'paid' && $order->paygate?->enabled && $order->paygate?->name !== 'manual')
                 <form id="resume-payment-form-{{ $order->getKey() }}" class="d-none" method="POST" action="{{ route('order.payment.resume', $order) }}" data-submit-animation-form>
                     @csrf
                 </form>
@@ -91,7 +91,7 @@
             <x-select name="product_id" label="Plan" class="mb-3">
                 @foreach($products as $product)
                 @if (strtolower($product->name) === 'free') @continue @endif
-                    <option value="{{ $product->id }}"><x-avatar :src="$product->avatar" :name="$product->name" />{{ Str::headline($product->name) }} [{{ setting('currency_symbol') }}{{ number_format($product->price) }}] [{{ data_get($product->data, 'features.max_sessions', 0) }} @lang('sessions')] [{{ data_get($product->data, 'features.duration', 0) }} @lang('days')]</option>
+                    <option value="{{ $product->id }}"><x-avatar :src="$product->avatar" :name="$product->name" />{{ Str::headline($product->name) }} [{{ setting('currency_symbol') }}{{ number_format($product->price) }}] [{{ json_encode(data_get($product->data, 'features', [])) }}]</option>
                 @endforeach
             </x-select>
             <x-select name="paygate_id" label="Payment Gateways" class="mb-3" required>
