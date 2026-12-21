@@ -13,6 +13,17 @@
 </div>
 
 <div class="row row-cols-2 row-cols-lg-3 row-cols-xxl-4 g-3">
+    @if (class_exists(\Arrocy\Order\OrderServiceProvider::class))
+    <div class="col-md-6">
+        <x-card class="h-100">
+            <div class="d-flex align-items-center justify-content-between">
+                <div><div class="text-body-secondary small mb-2">@lang('My orders')</div><div class="display-6 fw-bold">{{ number_format($totalOrders ?? 0) }}</div></div>
+                <span class="stat-icon"><i class="fa-solid fa-cart-shopping"></i></span>
+            </div>
+            <a href="{{ route('profile') }}" class="small">@lang('My Account') <i class="fa-solid fa-arrow-right ms-1"></i></a>
+        </x-card>
+    </div>
+    @endif
     @can('admin')
     <div class="col-md-6">
         <x-card class="h-100">

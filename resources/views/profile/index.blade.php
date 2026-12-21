@@ -33,7 +33,6 @@
                         <tr>
                             <th scope="col" style="width:2.5rem"><input class="form-check-input" type="checkbox" aria-label="Select all rows" data-select-all="input[name='ids[]']"></th>
                             <th scope="col">@lang('ID')</th>
-                            <th scope="col">@lang('Name')</th>
                             <th scope="col">@lang('Product')</th>
                             <th scope="col">@lang('Amount')</th>
                             <th scope="col">@lang('Gateway')</th>
@@ -46,7 +45,6 @@
                             <tr>
                                 <td><input class="form-check-input" type="checkbox" name="ids[]" value="{{ $order->getKey() }}" aria-label="Select row"></td>
                                 <td class="text-body-secondary">{{ $order->id }}</td>
-                                <td class="text-body-secondary">{{ $order->user->name ?? 'N/A' }}</td>
                                 <td class="text-body-secondary">{{ $order->product->name ?? 'N/A' }}</td>
                                 <td class="text-body-secondary">{{ $order->currency_code }}{{ number_format((float) $order->currency_amount, $order->currencyDecimalPlaces()) }}</td>
                                 <td class="text-body-secondary">{{ $order->paygate->name ?? 'N/A' }}</td>
@@ -56,6 +54,9 @@
                                     </span>
                                 </td>
                                 <td class="text-end text-nowrap">
+                                    @if ($order->status === 'paid' && data_get($order?->product?->data, 'downloadable', false) === true)
+                                    <a href="{{ route('profile.order.download', $order) }}" class="btn btn-outline-success btn-sm" title="@lang('Download') {{ 'v'.($order->product->data['version'] ?? 'N/A') }}" aria-label="@lang('Download')"><i class="fa-solid fa-download"></i></a>
+                                    @endif
                                     @if ($order->status !== 'paid')
                                     @if ($order->paygate?->enabled && $order->paygate?->name !== 'manual')
                                     <x-button variant="primary" outline size="sm" type="submit" form="resume-payment-form-{{ $order->getKey() }}" :title="__('Resume payment')" :aria-label="__('Resume payment')"><i class="fa-solid fa-forward me-1"></i></x-button>
@@ -88,7 +89,7 @@
     <x-modal id="newOrderModal" title="New Order">
         <form id="new-order-form" method="POST" action="{{ route('order.checkout') }}" data-submit-animation-form>
             @csrf
-            <x-select name="product_id" label="Plan" class="mb-3">
+            <x-select name="product_id" label="Product" class="mb-3">
                 @foreach($products as $product)
                 @if (strtolower($product->name) === 'free') @continue @endif
                     <option value="{{ $product->id }}"><x-avatar :src="$product->avatar" :name="$product->name" />{{ Str::headline($product->name) }} [{{ setting('currency_symbol') }}{{ number_format($product->price) }}] [{{ json_encode(data_get($product->data, 'features', [])) }}]</option>

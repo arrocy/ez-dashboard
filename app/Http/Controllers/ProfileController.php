@@ -12,9 +12,11 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ProfileController extends Controller
@@ -147,6 +149,51 @@ class ProfileController extends Controller
                 $order->updated_at?->toDateTimeString(),
             ]),
         );
+    }
+
+    public function downloadOrder(Request $request, Order $order): BinaryFileResponse
+    {
+        if (! class_exists(OrderServiceProvider::class)) {
+            abort(404);
+        }
+
+        abort_unless(
+            $order->user_id === $request->user()->getAuthIdentifier(),
+            403,
+            __('You are not authorized to download this order.'),
+        );
+        abort_unless($order->status === 'paid', 403, __('This order has not been paid.'));
+
+        $product = $order->product;
+        abort_unless($product !== null, 404, __('The product associated with this order could not be found.'));
+        abort_unless($product->data['downloadable'] ?? false, 403, __('This product is not downloadable.'));
+
+        $disk = Storage::disk('local');
+        $productDirectory = (string) $product->getKey();
+        $latestArchive = null;
+        $latestVersion = null;
+
+        foreach ($disk->files($productDirectory) as $archive) {
+            if (! preg_match('/^(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)(?:\.zip)?$/D', basename($archive), $matches)) {
+                continue;
+            }
+
+            if ($latestVersion === null || version_compare($matches[1], $latestVersion, '>')) {
+                $latestArchive = $archive;
+                $latestVersion = $matches[1];
+            }
+        }
+
+        abort_if($latestArchive === null, 404);
+
+        $temporaryArchive = $productDirectory.'/'.$product->getKey().'-'.$order->getKey().'-'.$latestVersion.'.zip';
+        if (! $disk->copy($latestArchive, $temporaryArchive)) {
+            throw new \RuntimeException('Unable to prepare the order download archive.');
+        }
+
+        return response()
+            ->download($disk->path($temporaryArchive), basename($temporaryArchive))
+            ->deleteFileAfterSend(true);
     }
 
     public function destroyOrder(Request $request, Order $order): RedirectResponse

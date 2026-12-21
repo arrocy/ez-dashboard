@@ -76,6 +76,7 @@ Route::middleware(['web'])->group(function () {
         Route::put('profile/{user}', [ProfileController::class, 'update'])->name('profile.update');
         Route::delete('profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
         Route::get('profile/order/export', [ProfileController::class, 'exportOrder'])->name('profile.order.export');
+        Route::get('profile/order/{order}/download', [ProfileController::class, 'downloadOrder'])->name('profile.order.download');
         Route::delete('profile/order/{order}', [ProfileController::class, 'destroyOrder'])->name('profile.order.destroy');
         Route::delete('profile/order', [ProfileController::class, 'bulkDeleteOrder'])->name('profile.order.bulk-destroy');
     });
