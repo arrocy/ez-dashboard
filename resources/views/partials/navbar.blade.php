@@ -48,7 +48,7 @@
                 <span class="text-body fw-semibold d-none d-lg-inline">{{ $user->name }}</span>
             </button>
             <ul class="dropdown-menu dropdown-menu-end">
-                <li><a class="dropdown-item" href="{{ route('profile') }}"><i class="fa-regular fa-user me-2"></i>Profile</a></li>
+                <li><a class="dropdown-item" href="{{ route('profile.index') }}"><i class="fa-regular fa-user me-2"></i>Profile</a></li>
                 <li><hr class="dropdown-divider"></li>
                 <li>
                     <form method="POST" action="{{ route('logout') }}">

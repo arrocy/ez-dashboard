@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
@@ -80,7 +81,7 @@ class ProfileController extends Controller
             return redirect()->route('verification.notice')->with('info', __('A fresh verification link has been sent to your email address.'));
         }
 
-        return redirect()->route('profile')->with('success', __('Profile updated successfully.'));
+        return redirect()->route('profile.index')->with('success', __('Profile updated successfully.'));
     }
 
     public function destroy(Request $request): RedirectResponse
@@ -186,7 +187,9 @@ class ProfileController extends Controller
 
         abort_if($latestArchive === null, 404);
 
-        $temporaryArchive = $productDirectory.'/'.$product->getKey().'-'.$order->getKey().'-'.$latestVersion.'.zip';
+        $productName = Str::slug(preg_replace('/\s*\([^)]*\)/', '', $product->name));
+
+        $temporaryArchive = $productDirectory.'/'.$productName.'-'.$order->getKey().'-'.$latestVersion.'.zip';
         if (! $disk->copy($latestArchive, $temporaryArchive)) {
             throw new \RuntimeException('Unable to prepare the order download archive.');
         }

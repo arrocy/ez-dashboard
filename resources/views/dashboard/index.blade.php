@@ -20,7 +20,7 @@
                 <div><div class="text-body-secondary small mb-2">@lang('My orders')</div><div class="display-6 fw-bold">{{ number_format($totalOrders ?? 0) }}</div></div>
                 <span class="stat-icon"><i class="fa-solid fa-cart-shopping"></i></span>
             </div>
-            <a href="{{ route('profile') }}" class="small">@lang('My Account') <i class="fa-solid fa-arrow-right ms-1"></i></a>
+            <a href="{{ route('profile.index') }}" class="small">@lang('My Account') <i class="fa-solid fa-arrow-right ms-1"></i></a>
         </x-card>
     </div>
     @endif
