@@ -19,6 +19,7 @@ Arrocy EZ Dashboard is a Laravel admin panel with a modular plugin structure. Th
   - **Templates** (`arrocy/ez-template`)
   - **WhatsApp** (`arrocy/ez-whatsapp`)
   - **SaaS** (Paid Plugin)
+  - **Tenancy** (Paid Plugin)
 
 ## Requirements
 
@@ -90,6 +91,8 @@ php artisan migrate
 ## Paid Plugin/Addon Installation
 
 - SaaS: Accept payments from customers for using ez-whatsapp platform. Included Payment Gateways: MercadoPago, Midtrans (Indonesia), PayPal, NowPayments (crypto currencies), Razorpay, Stripe.
+
+- Tenancy: Manage multiple tenants from one installation with Arrocy EZ Tenancy. Each tenant has its own database and can be managed independently.
 
 [Please contact via WhatsApp](https://wa.me/6285176812825)
 
