@@ -21,7 +21,6 @@
                 <li class="nav-item"><a class="nav-link" href="#platform">Platform</a></li>
                 <li class="nav-item"><a class="nav-link" href="#pricings">Pricings</a></li>
                 <li class="nav-item"><a class="nav-link" href="#plugins">Plugins</a></li>
-                <li class="nav-item"><a class="nav-link" href="#workflow">How it works</a></li>
             </ul>
             <div class="d-flex align-items-center gap-2 mt-3 mt-lg-0">
                 @auth
@@ -173,11 +172,24 @@
         </div>
     </section>
 
+    @if (class_exists(\Arrocy\Tenancy\TenancyServiceProvider::class))
+    <section id="tenancy" class="welcome-tenancy py-5 py-lg-6">
+        <div class="container py-4">
+            <div class="text-center mx-auto mb-5" style="max-width: 44rem">
+                <span class="welcome-section-label">MULTI-TENANCY</span>
+                <h2 class="display-6 fw-bold mt-2 mb-3">Manage multiple tenants from one main installation.</h2>
+                <p class="text-body-secondary mb-0">Arrocy EZ Tenancy is a multi-tenancy plugin that allows you to manage multiple tenants from one laravel application.</p>
+                <p class="text-body-secondary mb-0">Each tenant has its own database and can be managed independently.</p>
+                <p class="text-body-secondary mb-0">One installation, multiple websites.</p>
+            </div>
+        </div>
+    @endif
+
     @if (class_exists(\Arrocy\Product\ProductServiceProvider::class))
     <section id="pricings" class="welcome-pricings py-5 py-lg-6">
         <div class="container py-4">
             <div class="text-center mx-auto mb-5" style="max-width: 44rem">
-                <span class="welcome-section-label">EXTEND YOUR WORKSPACE</span>
+                <span class="welcome-section-label">TRANSPARENT PRICINGS</span>
                 <h2 class="display-6 fw-bold mt-2">The pricings that fit your needs.</h2>
                 <p class="text-body-secondary mb-0">Choose from our plans to shape a workspace around your team's needs.</p>
             </div>
@@ -199,7 +211,15 @@
                                 <p class="h4 fw-bold mb-0">{{ setting('currency_symbol') }}{{ number_format($product->price, 2) }}</p>
                             </div>
                             @foreach (data_get($product->data, 'features', []) as $key => $value)
-                                <p class="small text-body-secondary mb-1">{{ Str::headline($key) }}: <span class="fw-semibold text-body">{{ is_int($value) ? short_num($value) : (is_string($value) && Str::endsWith($value, 'bytes') ? short_num((int) $value).'bytes' : $value) }}</span></p>
+                                @php
+                                if ($product->category === 'tech-support' && $key === 'duration') {
+                                    $key = 'Support Duration';
+                                }
+                                @endphp
+                                <li class="list-group-item px-0 d-flex justify-content-between gap-3">
+                                    <span>{{ \Illuminate\Support\Str::headline((string) $key) }}</span>
+                                    <span class="fw-semibold text-end">{{ is_scalar($value) ? $value : json_encode($value) }}</span>
+                                </li>
                             @endforeach
                             <p class="small text-body-secondary mt-2 mb-3">{{ $product->description }}</p>
                             <div class="d-flex justify-content-center mt-auto pt-2">
@@ -263,7 +283,7 @@
                 </div>
                 <div class="col-sm-6 col-lg-4">
                     <article class="welcome-plugin-card h-100">
-                        <span class="welcome-plugin-icon text-info"><i class="fa-solid fa-database fa-3x"></i></span>
+                        <span class="welcome-plugin-icon text-danger"><i class="fa-solid fa-database fa-3x"></i></span>
                         <h3 class="h5 fw-bold mt-4">Adminer</h3>
                         <p class="text-body-secondary mb-0">Manage databases, run queries, and browse tables and records from your workspace.</p>
                     </article>
@@ -284,12 +304,22 @@
                 </div>
                 <div class="col-sm-6 col-lg-4">
                     <article class="welcome-plugin-card h-100">
-                        <span class="welcome-plugin-icon text-primary"><i class="fa-solid fa-cloud fa-3x"></i></span>
+                        <span class="welcome-plugin-icon text-secondary"><i class="fa-solid fa-cloud fa-3x"></i></span>
                         <div class="d-flex align-items-center gap-2 mt-4">
                             <h3 class="h5 fw-bold mb-0">SaaS</h3>
                             <span class="badge rounded-pill text-bg-warning">Paid</span>
                         </div>
                         <p class="text-body-secondary mb-0">Create pricing plans, manage customer subscriptions, and track their orders.</p>
+                    </article>
+                </div>
+                <div class="col-sm-6 col-lg-4">
+                    <article class="welcome-plugin-card h-100">
+                        <span class="welcome-plugin-icon text-success"><i class="fa-solid fa-building-user fa-3x"></i></span>
+                        <div class="d-flex align-items-center gap-2 mt-4">
+                            <h3 class="h5 fw-bold mb-0">Tenancy</h3>
+                            <span class="badge rounded-pill text-bg-warning">Paid</span>
+                        </div>
+                        <p class="text-body-secondary mb-0">One installation, multiple websites, each with their own database.</p>
                     </article>
                 </div>
             </div>

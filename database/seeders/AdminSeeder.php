@@ -15,7 +15,7 @@ class AdminSeeder extends Seeder
      */
     public function run(): void
     {
-        $user = User::updateOrCreate(['email' => config('app.admin_email')], [
+        $user = User::firstOrCreate(['email' => config('app.admin_email')], [
             'id' => config('app.admin_id'),
             'name' => config('app.admin_name'),
             'phone' => config('app.admin_phone'),

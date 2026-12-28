@@ -359,8 +359,8 @@ class Helper
 
         $product = Product::where('name', 'free')->first();
         if (empty($product)) {
-            $productDefault = config('product.default')[0];
-            $product = Product::create($productDefault);
+            $productData = config('product.default')[0];
+            $product = Product::create($productData);
         }
 
         $paygate = Paygate::where('name', 'manual')->first();

@@ -14,6 +14,7 @@ return [
     'smtp_mailer_from_address' => env('MAIL_FROM_ADDRESS', ''),
     'smtp_mailer_from_name' => env('MAIL_FROM_NAME', 'Laravel'),
     'version' => '0.1.0',
+    // 'domain' => parse_url(env('APP_URL', 'http://localhost'), PHP_URL_HOST) ?: 'localhost',
 
     /*
     |--------------------------------------------------------------------------

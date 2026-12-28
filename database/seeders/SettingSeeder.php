@@ -18,7 +18,7 @@ class SettingSeeder extends Seeder
         $settings = config('settings.default');
 
         foreach ($settings as $key => $value) {
-            Setting::create(['key' => $key, 'value' => $value]);
+            Setting::firstOrCreate(['key' => $key], ['value' => $value]);
         }
     }
 }

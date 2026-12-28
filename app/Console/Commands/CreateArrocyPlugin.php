@@ -449,7 +449,7 @@ class {$class}Controller extends Controller
             'ids.*' => ['required', 'integer', 'distinct'],
         ]);
 
-        DB::transaction(function () use (\$validated, \$request): void {
+        DB::transaction(function () use (\$request, \$validated): void {
             {$class}::query()
                 ->where('user_id', \$request->user()->getAuthIdentifier())
                 ->whereIn('id', \$validated['ids'])
@@ -582,7 +582,7 @@ class {$class}Controller extends Controller
             ]);
         }
 
-        DB::transaction(function () use (\$records, \$request): void {
+        DB::transaction(function () use (\$request, \$records): void {
             foreach (\$records as \$attributes) {
                 \${$record} = new {$class}(\$attributes);
                 \${$record}->user()->associate(\$request->user());
